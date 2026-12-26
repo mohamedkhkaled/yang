@@ -196,6 +196,7 @@ class _RoomScreenState extends State<RoomScreen> {
   String? error;
   Timer? poller;
   bool loading = true;
+  bool refreshing = false;
 
   @override
   void initState() {
@@ -211,6 +212,8 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> refresh() async {
+    if (refreshing) return;
+    refreshing = true;
     try {
       final result = await callApi('GET', '/rooms/${widget.code}');
       if (!mounted) return;
@@ -225,6 +228,8 @@ class _RoomScreenState extends State<RoomScreen> {
         error = e.toString();
         loading = false;
       });
+    } finally {
+      refreshing = false;
     }
   }
 
