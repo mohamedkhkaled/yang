@@ -35,7 +35,7 @@ async function authenticate(request) {
   const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, signature, data);
   const now = Math.floor(Date.now() / 1000);
   if (!valid || claims.aud !== FIREBASE_PROJECT || claims.iss !== "https://securetoken.google.com/" + FIREBASE_PROJECT ||
-      !claims.sub || claims.sub.length > 128 || claims.exp <= now || claims.iat > now + 60 ||
+      typeof claims.sub !== "string" || claims.sub.length > 128 || !claims.exp || claims.exp <= now || !claims.iat || claims.iat > now + 60 ||
       claims.auth_time > now + 60) throw new Error("Your login session is invalid. Sign in again.");
   return claims.sub;
 }
@@ -101,6 +101,7 @@ async function createRoom(request, env, uid) {
   const game = body.game;
   if (!GAMES.includes(game)) return fail("Unknown game.");
   const images = game === "Memory" ? validateImages(body.imageUrls) : [];
+  await env.DB.prepare("DELETE FROM rooms WHERE created_at < ?").bind(Date.now() - 24 * 60 * 60 * 1000).run();
   const {state,secret} = initial(game,uid,images);
   for(let i=0;i<8;i++) {
     const c=code(), now=Date.now();
