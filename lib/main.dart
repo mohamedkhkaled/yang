@@ -361,7 +361,7 @@ class _RoomScreenState extends State<RoomScreen> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            finished ? 'Game finished: ${state['winner']}' : turn == uid ? 'Your turn' : 'Opponent turn',
+            finished ? 'Winner: ${state['winner']}' : state['phase'] == 'setup' ? 'Choose your secret' : turn == uid ? 'Your turn' : 'Opponent turn',
             style: const TextStyle(color: pink, fontSize: 18),
           ),
         ),
@@ -375,7 +375,7 @@ class _RoomScreenState extends State<RoomScreen> {
             game: data['game'] as String,
             state: state,
             mark: isPlayerOne ? 'X' : 'O',
-            enabled: turn == uid && !finished && data['status'] == 'playing',
+            enabled: !finished && data['status'] == 'playing' && (state['phase'] == 'setup' ? state['myChoice'] != true : turn == uid),
             onMove: move,
           ),
         ),
@@ -468,47 +468,57 @@ class GameBoard extends StatelessWidget {
       );
     }
     if (game == 'Hangman') {
+      if (state['phase'] == 'setup') {
+        return SecretWordBoard(enabled: enabled, onSubmit: (word) => onMove('secret', word));
+      }
       final guessed = List<String>.from(state['guessed'] as List);
       final masked = state['masked'] as String;
       return ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(20),
         children: [
-          Text(masked.split('').join(' '), textAlign: TextAlign.center, style: const TextStyle(fontSize: 28, letterSpacing: 4)),
-          const SizedBox(height: 10),
-          Text('Wrong guesses: ${state['wrong']}/6', textAlign: TextAlign.center),
-          if ((state['winner'] ?? '') != '') Text('Word: ${state['answer']}', textAlign: TextAlign.center, style: const TextStyle(color: pink, fontSize: 20)),
-          const SizedBox(height: 25),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
+          const Text('Guess their word', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 20),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            for (final ch in masked.split(''))
+              Container(width: 48, height: 60, alignment: Alignment.center,
+                decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: purple)),
+                child: Text(ch == '_' ? '·' : ch, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold))),
+          ]),
+          const SizedBox(height: 18),
+          Text('Wrong letters: ${state['wrong']}', style: const TextStyle(color: Colors.white70)),
+          const SizedBox(height: 20),
+          Wrap(spacing: 6, runSpacing: 8, alignment: WrapAlignment.center,
             children: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => SizedBox(
-              width: 42,
+              width: 43, height: 48,
               child: FilledButton(
+                style: FilledButton.styleFrom(padding: EdgeInsets.zero, backgroundColor: panel),
                 onPressed: !enabled || guessed.contains(letter) ? null : () => onMove('letter', letter),
                 child: Text(letter),
               ),
-            )).toList(),
-          ),
+            )).toList()),
+          if ((state['winner'] ?? '') != '') Text('Result: ${state['winner']} • ${state['answer']}', style: const TextStyle(color: pink)),
         ],
       );
     }
     return _MastermindBoard(
       enabled: enabled,
+      setup: state['phase'] == 'setup',
       guesses: List<Map<String, dynamic>>.from((state['guesses'] as List).map((item) => Map<String, dynamic>.from(item as Map))),
       answer: state['answer'] as String?,
       winner: state['winner'] as String? ?? '',
-      onGuess: (value) => onMove('guess', value),
+      onGuess: (value) => onMove(state['phase'] == 'setup' ? 'secret' : 'guess', value),
     );
   }
 }
 
 class _MastermindBoard extends StatefulWidget {
   final bool enabled;
+  final bool setup;
   final List<Map<String, dynamic>> guesses;
   final String? answer;
   final String winner;
   final ValueChanged<String> onGuess;
-  const _MastermindBoard({required this.enabled, required this.guesses, required this.answer, required this.winner, required this.onGuess});
+  const _MastermindBoard({required this.enabled, required this.setup, required this.guesses, required this.answer, required this.winner, required this.onGuess});
 
   @override
   State<_MastermindBoard> createState() => _MastermindBoardState();
@@ -528,8 +538,8 @@ class _MastermindBoardState extends State<_MastermindBoard> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(20),
     children: [
-      const Text('Build your color guess', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-      const Text('Pick four colors, then submit your guess.', style: TextStyle(color: Colors.white70)),
+      Text(widget.setup ? 'Choose your secret colors' : 'Build your color guess', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+      Text(widget.setup ? 'Your opponent will try to guess these.' : 'Pick four colors, then submit your guess.', style: TextStyle(color: Colors.white70)),
       const SizedBox(height: 20),
       Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: List.generate(4, (i) =>
         AnimatedContainer(
@@ -562,7 +572,7 @@ class _MastermindBoardState extends State<_MastermindBoard> {
         FilledButton(onPressed: widget.enabled && selected.length == 4 ? () {
           widget.onGuess(selected);
           setState(() => selected = '');
-        } : null, child: const Text('Submit guess')),
+        } : null, child: Text(widget.setup ? 'Lock secret' : 'Submit guess')),
       ]),
       if (widget.winner.isNotEmpty) Text('Result: ${widget.winner}', style: const TextStyle(color: pink, fontSize: 20)),
       const SizedBox(height: 18),
@@ -580,6 +590,37 @@ class _MastermindBoardState extends State<_MastermindBoard> {
             ]),
           ),
         ),
+    ],
+  );
+}
+
+class SecretWordBoard extends StatefulWidget {
+  final bool enabled;
+  final ValueChanged<String> onSubmit;
+  const SecretWordBoard({super.key, required this.enabled, required this.onSubmit});
+  @override
+  State<SecretWordBoard> createState() => _SecretWordBoardState();
+}
+class _SecretWordBoardState extends State<SecretWordBoard> {
+  final controller = TextEditingController();
+  @override
+  void dispose() { controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(24),
+    children: [
+      const Icon(Icons.lock_outline_rounded, size: 64, color: pink),
+      const SizedBox(height: 18),
+      const Text('Choose your secret word', textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+      const Text('Enter 5 English letters. Your opponent will guess them.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+      const SizedBox(height: 20),
+      TextField(controller: controller, enabled: widget.enabled, obscureText: true, maxLength: 5,
+        textCapitalization: TextCapitalization.characters,
+        decoration: const InputDecoration(hintText: '5-letter word', border: OutlineInputBorder()),
+        onChanged: (_) => setState(() {})),
+      FilledButton(onPressed: widget.enabled && RegExp(r'^[A-Za-z]{5}$').hasMatch(controller.text.trim())
+        ? () => widget.onSubmit(controller.text.trim().toUpperCase()) : null,
+        child: const Text('Lock secret')),
     ],
   );
 }
