@@ -70,6 +70,9 @@ jobs:
               apply = 'id "com.google.gms.google-services"'
               if "com.google.gms.google-services" not in a:
                   a = a.replace(plugin, plugin + '\n    ' + apply)
+          import re
+          s = re.sub(r'(id\(["\']com\.google\.gms\.google-services["\']\)\s+version\s+["\'])[^"\']+(["\'])', r'\g<1>4.4.2\2', s)
+          s = re.sub(r'(id\s+["\']com\.google\.gms\.google-services["\']\s+version\s+["\'])[^"\']+(["\'])', r'\g<1>4.4.2\2', s)
           settings.write_text(s)
           app.write_text(a)
           PY
