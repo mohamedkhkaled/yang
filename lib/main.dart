@@ -76,6 +76,8 @@ class YangApp extends StatelessWidget {
     title: 'Yang',
     theme: ThemeData.dark().copyWith(
       scaffoldBackgroundColor: bg,
+      appBarTheme: const AppBarTheme(backgroundColor: bg, elevation: 0, centerTitle: true),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14))),
       colorScheme: ColorScheme.fromSeed(seedColor: pink, brightness: Brightness.dark),
     ),
     home: const HomeScreen(),
@@ -414,8 +416,14 @@ class GameBoard extends StatelessWidget {
         itemBuilder: (_, i) => InkWell(
           onTap: !enabled || board[i].isNotEmpty ? null : () => onMove('place', i),
           child: Container(
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14)),
-            child: Center(child: Text(board[i], style: const TextStyle(fontSize: 48, color: pink))),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF382450), panel]),
+              borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white12)),
+            child: Center(child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+              child: Text(board[i], key: ValueKey(board[i]), style: TextStyle(fontSize: 48, fontWeight: FontWeight.w800, color: board[i] == 'X' ? pink : purple)),
+            )),
           ),
         ),
       );
@@ -431,10 +439,13 @@ class GameBoard extends StatelessWidget {
         itemBuilder: (_, i) => InkWell(
           onTap: !enabled ? null : () => onMove('drop', i % 7),
           child: Container(
-            decoration: const BoxDecoration(color: panel, shape: BoxShape.circle),
-            child: Center(
-              child: Text(board[i].isEmpty ? '' : board[i], style: const TextStyle(color: pink, fontSize: 23, fontWeight: FontWeight.bold)),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: board[i].isEmpty ? const Color(0xFF100B20) : board[i] == 'X' ? pink : purple,
+              border: Border.all(color: Colors.white24, width: 2),
+              boxShadow: board[i].isEmpty ? [] : [BoxShadow(color: (board[i] == 'X' ? pink : purple).withOpacity(0.4), blurRadius: 8)],
             ),
+            child: const SizedBox.shrink(),
           ),
         ),
       );
@@ -457,11 +468,17 @@ class GameBoard extends StatelessWidget {
             onTap: !enabled || matched.contains(i) || open.contains(i) ? null : () => onMove('flip', i),
             child: Container(
               clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12)),
-              child: visible && imageIndex != null
-                ? Image.network(imageUrls[imageIndex], fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: pink)))
-                : const Center(child: Icon(Icons.question_mark, color: purple, size: 32)),
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white24)),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                child: visible && imageIndex != null
+                  ? Image.network(imageUrls[imageIndex], key: ValueKey('face-$i'), fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: pink)))
+                  : Container(key: ValueKey('back-$i'), decoration: const BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7040A5), Color(0xFF34204F)])),
+                      child: const Center(child: Icon(Icons.auto_awesome_rounded, color: purple, size: 32))),
+              ),
             ),
           );
         },
