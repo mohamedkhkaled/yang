@@ -71,8 +71,11 @@ jobs:
               if "com.google.gms.google-services" not in a:
                   a = a.replace(plugin, plugin + '\n    ' + apply)
           import re
-          s = re.sub(r'(id\(["\']com\.google\.gms\.google-services["\']\)\s+version\s+["\'])[^"\']+(["\'])', r'\g<1>4.4.2\2', s)
-          s = re.sub(r'(id\s+["\']com\.google\.gms\.google-services["\']\s+version\s+["\'])[^"\']+(["\'])', r'\g<1>4.4.2\2', s)
+          s = re.sub(r'(?m)^.*com\.google\.gms\.google-services.*$', '', s)
+          if settings.suffix == ".kts":
+              s = s.replace('plugins {', 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false', 1)
+          else:
+              s = s.replace('plugins {', 'plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false', 1)
           settings.write_text(s)
           app.write_text(a)
           PY
