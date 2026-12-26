@@ -1,0 +1,8 @@
+name = "yang-game-api"
+main = "src/index.js"
+compatibility_date = "2026-12-27"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "yang-rooms"
+database_id = "CREATE_D1_DATABASE_AND_PASTE_ID_HERE"
