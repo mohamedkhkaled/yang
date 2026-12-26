@@ -1,36 +1,39 @@
 # Yang 💞
 
-Flutter app for two-player online mini-games using Firebase Anonymous Authentication, Cloud Firestore, and callable Cloud Functions.
+Flutter Android app for five two-player online mini-games: Memory, XO, Hangman, Mastermind, and Connect 4.
 
-Games: Memory, XO, Hangman, Mastermind, Connect 4.
+## Free-tier architecture
 
-## Firebase project setup
+- Firebase Authentication (Anonymous) is used only for player identity.
+- Cloudflare Workers handles room creation, joining, game turns, and validation.
+- Cloudflare D1 stores room state and private game secrets.
+- Cloudinary stores Memory images using the configured unsigned upload preset.
+- GitHub Actions builds the Android APK.
 
-- Android package: `com.yanggames.yang`.
-- Keep `google-services.json` at `android/app/google-services.json`.
-- Enable **Anonymous** under Firebase Authentication.
-- Create the Cloud Firestore database.
-- Firebase project configuration is in `firebase.json`; select the matching Firebase project before deployment.
+No Firebase Cloud Functions or Firestore database is used by the app. Free services have usage quotas and are not unlimited; check each provider's current limits before publishing to many players.
 
-## Security model
+## Firebase setup
 
-- Mobile clients may read a room only when their authenticated UID is in its `players` map.
-- Clients cannot create, update, or delete room documents directly.
-- Room creation, joining, and game moves use callable Cloud Functions.
-- Hidden game material (Memory deck, Hangman word, Mastermind code) is stored in `rooms/{roomId}/private/server`, which clients cannot read.
-- Do not publish the Firestore rules independently of the callable Functions: the current client expects room writes to be server-mediated.
+- Firebase project: `yang-5bf53`
+- Android package: `com.yanggames.yang`
+- Keep `android/app/google-services.json` in the repository.
+- Enable **Anonymous** sign-in in Firebase Authentication.
+- Do not enable billing or deploy Firebase Cloud Functions.
 
-## Deploy backend
+## Cloudflare setup
 
-From a trusted machine with Firebase CLI installed and authenticated, select the Firebase project that owns this app, then deploy the Functions and Firestore rules together:
+1. Create a D1 database named `yang-rooms`.
+2. Run `backend/worker/schema.sql` in the D1 console.
+3. In `backend/worker/wrangler.toml`, replace the database ID placeholder with the database ID from Cloudflare.
+4. Deploy `backend/worker/src/index.js` as a Worker named `yang-game-api`, with a D1 binding named `DB` pointing to `yang-rooms`.
+5. Copy the deployed Worker URL into `workerBaseUrl` in `lib/main.dart`.
 
-```bash
-firebase use --add
-firebase deploy --only functions,firestore:rules
-```
+The Worker verifies Firebase ID tokens against Google's published Firebase signing keys. It does not trust a UID supplied by the app. Private Memory decks, Hangman words, and Mastermind codes remain server-side in D1.
 
-Cloud Functions deployment may require the Firebase project to use the Blaze billing plan. Review Firebase billing and quotas before deployment.
+## Cloudinary setup
 
-## Build Android APK
+The app uses the unsigned upload preset configured in `lib/main.dart`. Memory images are uploaded when the room is created; only secure Cloudinary URLs are stored in the room.
 
-Run **Build Yang App** manually from GitHub Actions after backend deployment and Firebase configuration are verified. The workflow compiles the Functions TypeScript and then analyzes/builds the Flutter Android app.
+## Build
+
+After the Worker URL is configured and Firebase's Android configuration is present, run **Build Yang App** from GitHub Actions. Download the `Yang-APK` artifact from the completed workflow run.
