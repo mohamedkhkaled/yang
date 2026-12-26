@@ -23,6 +23,37 @@ function makeCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   return Array.from({ length: 6 }, () => chars[randomInt(chars.length)]).join("");
 }
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+function validateMemoryImages(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length < 2 || value.length > 12) {
+    throw new HttpsError("invalid-argument", "Choose between 2 and 12 images for Memory.");
+  }
+  const urls = value.map((item) => {
+    if (typeof item !== "string" || item.length > 2048) {
+      throw new HttpsError("invalid-argument", "Invalid Memory image URL.");
+    }
+    let url: URL;
+    try { url = new URL(item); } catch {
+      throw new HttpsError("invalid-argument", "Invalid Memory image URL.");
+    }
+    if (url.protocol !== "https:" || url.hostname !== "res.cloudinary.com" ||
+        !/^\/[^/]+\/image\/upload\//.test(url.pathname)) {
+      throw new HttpsError("invalid-argument", "Memory images must be hosted on Cloudinary.");
+    }
+    return url.toString();
+  });
+  if (new Set(urls).size !== urls.length) {
+    throw new HttpsError("invalid-argument", "Choose different images.");
+  }
+  return urls;
+}
 function xoWinner(board: string[]): string {
   const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
   for (const [a,b,c] of lines) {
@@ -48,6 +79,7 @@ export const createRoom = onCall(async (request) => {
   const uid = requireUid(request);
   const game = request.data?.game;
   if (!isGame(game)) throw new HttpsError("invalid-argument", "Unknown game.");
+  const imageUrls = game === "Memory" ? validateMemoryImages(request.data?.imageUrls) : [];
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = makeCode();
     const roomRef = db.collection("rooms").doc(code);
@@ -61,8 +93,11 @@ export const createRoom = onCall(async (request) => {
         if (game === "XO") publicState = { board: Array(9).fill(""), winner: "" };
         if (game === "Connect 4") publicState = { board: Array(42).fill(""), winner: "" };
         if (game === "Memory") {
-          secret.deck = [0,1,2,3,4,5,0,1,2,3,4,5].sort(() => Math.random() - 0.5);
-          publicState = { open: [], matched: [], revealed: {}, scores: { [uid]: 0 }, winner: "" };
+          secret.deck = shuffle(Array.from({ length: imageUrls.length }, (_, index) => [index, index]).flat());
+          publicState = {
+            imageUrls, open: [], matched: [], revealed: {},
+            scores: { [uid]: 0 }, winner: ""
+          };
         }
         if (game === "Hangman") {
           const words = ["PLANET","PURPLE","GARDEN","PUZZLE","FRIEND","GALAXY"];
@@ -181,20 +216,19 @@ export const submitMove = onCall(async (request) => {
       finished = !!state.winner;
     } else if (game === "Memory") {
       const card = typeof value === "number" ? value : -1;
-      if (action !== "flip" || !Number.isInteger(card) || card < 0 || card > 11 || state.winner) reject("Invalid card.");
+      const deck = secret.deck as number[];
+      if (action !== "flip" || !Number.isInteger(card) || card < 0 || card >= deck.length || state.winner) reject("Invalid card.");
       const matched = [...state.matched] as number[];
       if (matched.includes(card)) reject("That card is already matched.");
       const open = [...state.open] as number[];
       if (open.includes(card)) reject("That card is already open.");
       const revealed = { ...state.revealed } as Record<string, number>;
-      // A mismatched pair remains visible until the next player's move.
       if (open.length === 2) {
         delete revealed[String(open[0])];
         delete revealed[String(open[1])];
         open.splice(0, 2);
       }
       if (open.includes(card)) reject("That card is not available.");
-      const deck = secret.deck as number[];
       open.push(card);
       revealed[String(card)] = deck[card];
       let nextMatched = matched;
@@ -209,7 +243,7 @@ export const submitMove = onCall(async (request) => {
       const scores = { ...(state.scores ?? {}) } as Record<string, number>;
       scores[uid] = Number(scores[uid] ?? 0) + (nextMatched.length - matched.length) / 2;
       state.scores = scores;
-      state.winner = nextMatched.length === 12 ? "Completed" : "";
+      state.winner = nextMatched.length === deck.length ? "Completed" : "";
       finished = !!state.winner;
     }
     tx.update(roomRef, {
