@@ -105,7 +105,7 @@ async function createRoom(request, env, uid) {
   for(let i=0;i<8;i++) {
     const c=code(), now=Date.now();
     try {
-      await env.DB.prepare("INSERT INTO rooms (code,game,players,turn,status,public_state,private_state,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
+      await env.DB.prepare("INSERT INTO rooms (code,game,players,turn,status,public_state,private_state,created_at,updated_at,version) VALUES (?,?,?,?,?,?,?,?,?,0)")
         .bind(c,game,JSON.stringify({[uid]:"Player 1"}),uid,"waiting",JSON.stringify(state),JSON.stringify(secret),now,now).run();
       return json({code:c});
     } catch(e) {
@@ -122,8 +122,8 @@ async function joinRoom(roomCode, env, uid) {
   if(players[uid]) return json({code:roomCode});
   if(row.status!=="waiting" || Object.keys(players).length!==1) return fail("Room is full or already started.",409);
   players[uid]="Player 2";
-  const result=await env.DB.prepare("UPDATE rooms SET players=?,status='playing',updated_at=? WHERE code=? AND status='waiting' AND updated_at=?")
-    .bind(JSON.stringify(players),Date.now(),roomCode,row.updated_at).run();
+  const result=await env.DB.prepare("UPDATE rooms SET players=?,status='playing',updated_at=?,version=version+1 WHERE code=? AND status='waiting' AND version=?")
+    .bind(JSON.stringify(players),Date.now(),roomCode,row.version).run();
   if(!result.meta.changes) return fail("Room changed. Please try again.",409);
   return json({code:roomCode});
 }
@@ -187,8 +187,8 @@ async function submitMove(roomCode, request, env, uid) {
     finished=!!state.winner;
   } else reject("Unsupported game.");
   const now=Date.now();
-  const result=await env.DB.prepare("UPDATE rooms SET public_state=?,turn=?,status=?,updated_at=? WHERE code=? AND turn=? AND updated_at=?")
-    .bind(JSON.stringify(state),finished?uid:nextTurn,finished?"finished":"playing",now,roomCode,uid,row.updated_at).run();
+  const result=await env.DB.prepare("UPDATE rooms SET public_state=?,turn=?,status=?,updated_at=?,version=version+1 WHERE code=? AND turn=? AND version=?")
+    .bind(JSON.stringify(state),finished?uid:nextTurn,finished?"finished":"playing",now,roomCode,uid,row.version).run();
   if(!result.meta.changes) return fail("The room changed. Refresh and try again.",409);
   return json({ok:true});
 }
