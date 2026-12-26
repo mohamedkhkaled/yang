@@ -124,60 +124,137 @@ class HomeScreen extends StatelessWidget {
     }
   }
 
+  void showJoin(BuildContext context) {
+    final controller = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Join a room'),
+        content: TextField(
+          controller: controller,
+          maxLength: 6,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(hintText: 'Enter room code', border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            final code = controller.text.trim();
+            if (code.isEmpty) return;
+            Navigator.pop(dialogContext);
+            join(context, code);
+          }, child: const Text('Join')),
+        ],
+      ),
+    ).whenComplete(controller.dispose);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(22),
-        children: [
-          const SizedBox(height: 24),
-          const Center(child: Text('Yang 💞', style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: pink))),
-          const Center(child: Text('Play together, anywhere', style: TextStyle(color: Colors.white70))),
-          const SizedBox(height: 28),
-          const Text('Choose a game', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          for (final game in games)
-            Card(
-              color: panel,
-              child: ListTile(
-                title: Text(game, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(game == 'Memory' ? 'Online • 2 players • Upload your photos' : 'Online • 2 players'),
-                trailing: const Icon(Icons.chevron_right, color: pink),
-                onTap: () => create(context, game),
+    body: DecoratedBox(
+      decoration: const BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFF26133E), bg, Color(0xFF130E26)],
+      )),
+      child: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
+              sliver: SliverToBoxAdapter(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Yang 💞', style: TextStyle(fontSize: 42, fontWeight: FontWeight.w900, letterSpacing: -2, color: Colors.white)),
+                  const Text('Play together, anywhere', style: TextStyle(color: Colors.white70, fontSize: 16)),
+                  const SizedBox(height: 24),
+                  SizedBox(width: double.infinity, child: FilledButton.icon(
+                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)), backgroundColor: const Color(0xFFB83F9B)),
+                    onPressed: () => showJoin(context),
+                    icon: const Icon(Icons.login_rounded), label: const Text('Join with room code'),
+                  )),
+                  const SizedBox(height: 28),
+                  const Text('Choose a game', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  const Text('Tap a game to create a room', style: TextStyle(color: Colors.white60)),
+                ],
+              )),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(22, 10, 22, 28),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2, mainAxisSpacing: 14, crossAxisSpacing: 14, childAspectRatio: 0.83,
+                ),
+                delegate: SliverChildBuilderDelegate((context, i) {
+                  final game = games[i];
+                  final colors = gameColors[i];
+                  return GameTile(game: game, colors: colors, icon: gameIcons[i], onTap: () => create(context, game));
+                }, childCount: games.length),
               ),
             ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () {
-              final controller = TextEditingController();
-              showDialog(
-                context: context,
-                builder: (_) => AlertDialog(
-                  backgroundColor: panel,
-                  title: const Text('Join room'),
-                  content: TextField(
-                    controller: controller,
-                    maxLength: 6,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(hintText: 'ROOM CODE'),
-                  ),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-                    FilledButton(
-                      onPressed: () {
-                        final code = controller.text;
-                        Navigator.pop(context);
-                        join(context, code);
-                      },
-                      child: const Text('Join'),
-                    ),
-                  ],
-                ),
-              );
-            },
-            icon: const Icon(Icons.group_add),
-            label: const Text('Join with room code'),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+const gameColors = <List<Color>>[
+  [Color(0xFFAB3C9C), Color(0xFF50226F)],
+  [Color(0xFF5D55D7), Color(0xFF27286E)],
+  [Color(0xFF148A82), Color(0xFF164B64)],
+  [Color(0xFFB45A34), Color(0xFF77345F)],
+  [Color(0xFF277ABF), Color(0xFF333D8A)],
+];
+const gameIcons = [Icons.style_rounded, Icons.close_rounded, Icons.text_fields_rounded, Icons.palette_rounded, Icons.grid_view_rounded];
+
+class GameTile extends StatefulWidget {
+  final String game;
+  final List<Color> colors;
+  final IconData icon;
+  final VoidCallback onTap;
+  const GameTile({super.key, required this.game, required this.colors, required this.icon, required this.onTap});
+  @override
+  State<GameTile> createState() => _GameTileState();
+}
+
+class _GameTileState extends State<GameTile> {
+  bool pressed = false;
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+    scale: pressed ? 0.96 : 1,
+    duration: const Duration(milliseconds: 140),
+    child: Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onHighlightChanged: (v) => setState(() => pressed = v),
+        onTap: widget.onTap,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: widget.colors),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: Colors.white24),
           ),
-        ],
+          child: Stack(children: [
+            Positioned(right: -18, top: -20, child: Container(width: 100, height: 100, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white12))),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Center(child: Hero(
+                  tag: 'game-${widget.game}',
+                  child: Icon(widget.icon, size: 62, color: Colors.white),
+                ))),
+                Text(widget.game, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19)),
+                const SizedBox(height: 4),
+                const Text('2 players  •  Online', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+          ]),
+        ),
       ),
     ),
   );
