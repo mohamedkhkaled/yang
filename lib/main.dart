@@ -515,44 +515,71 @@ class _MastermindBoard extends StatefulWidget {
 }
 
 class _MastermindBoardState extends State<_MastermindBoard> {
-  final controller = TextEditingController();
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
+  static const palette = [
+    Color(0xFFFF547D), Color(0xFFFFCB4D), Color(0xFF48D6A0),
+    Color(0xFF53A8FF), Color(0xFFB47CFF), Color(0xFFFF934F),
+  ];
+  String selected = '';
+  void choose(int i) {
+    if (!widget.enabled || selected.length >= 4) return;
+    setState(() => selected += i.toString());
   }
-
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(20),
     children: [
-      const Text('Guess the 4-digit code using digits 0–5.'),
-      TextField(
-        controller: controller,
-        enabled: widget.enabled,
-        maxLength: 4,
-        keyboardType: TextInputType.number,
-        decoration: const InputDecoration(hintText: 'Example: 1250'),
-        onSubmitted: (value) => submit(value),
+      const Text('Build your color guess', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+      const Text('Pick four colors, then submit your guess.', style: TextStyle(color: Colors.white70)),
+      const SizedBox(height: 20),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: List.generate(4, (i) =>
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 48, height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: i < selected.length ? palette[int.parse(selected[i])] : panel,
+            border: Border.all(color: Colors.white24, width: 2),
+          ),
+        ),
+      )),
+      const SizedBox(height: 20),
+      Wrap(
+        alignment: WrapAlignment.center, spacing: 12, runSpacing: 12,
+        children: List.generate(palette.length, (i) => InkWell(
+          onTap: widget.enabled && selected.length < 4 ? () => choose(i) : null,
+          customBorder: const CircleBorder(),
+          child: Container(width: 46, height: 46, decoration: BoxDecoration(
+            shape: BoxShape.circle, color: palette[i],
+            border: Border.all(color: Colors.white38, width: 2),
+          )),
+        )),
       ),
-      FilledButton(
-        onPressed: !widget.enabled ? null : () => submit(controller.text),
-        child: const Text('Submit guess'),
-      ),
-      if (widget.winner.isNotEmpty)
-        Text('Result: ${widget.winner} • Secret code: ${widget.answer ?? 'Hidden'}', style: const TextStyle(color: pink, fontSize: 20)),
+      const SizedBox(height: 18),
+      Row(children: [
+        TextButton.icon(onPressed: widget.enabled && selected.isNotEmpty ? () => setState(() => selected = selected.substring(0, selected.length - 1)) : null,
+          icon: const Icon(Icons.backspace_outlined), label: const Text('Undo')),
+        const Spacer(),
+        FilledButton(onPressed: widget.enabled && selected.length == 4 ? () {
+          widget.onGuess(selected);
+          setState(() => selected = '');
+        } : null, child: const Text('Submit guess')),
+      ]),
+      if (widget.winner.isNotEmpty) Text('Result: ${widget.winner}', style: const TextStyle(color: pink, fontSize: 20)),
+      const SizedBox(height: 18),
       for (final guess in widget.guesses.reversed)
-        ListTile(
-          title: Text(guess['value'].toString()),
-          subtitle: Text('Exact: ${guess['exact']} • Misplaced: ${guess['misplaced']}'),
+        Card(
+          color: panel,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 8, children: guess['value'].toString().split('').where((v) => int.tryParse(v) != null && int.parse(v) < palette.length).map((v) =>
+                CircleAvatar(radius: 13, backgroundColor: palette[int.parse(v)]),
+              ).toList()),
+              const SizedBox(height: 8),
+              Text('Exact: ${guess['exact']}  •  Misplaced: ${guess['misplaced']}', style: const TextStyle(color: Colors.white70)),
+            ]),
+          ),
         ),
     ],
   );
-
-  void submit(String value) {
-    if (!RegExp(r'^[0-5]{4}$').hasMatch(value)) return;
-    widget.onGuess(value);
-    controller.clear();
-  }
 }
