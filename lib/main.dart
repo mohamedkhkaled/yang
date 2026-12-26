@@ -248,7 +248,7 @@ class _GameTileState extends State<GameTile> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: Center(child: Hero(
                   tag: 'game-${widget.game}',
-                  child: Icon(widget.icon, size: 62, color: Colors.white),
+                  child: GameIllustration(game: widget.game),
                 ))),
                 Text(widget.game, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19)),
                 const SizedBox(height: 4),
@@ -640,4 +640,52 @@ class _SecretWordBoardState extends State<SecretWordBoard> {
         child: const Text('Lock secret')),
     ],
   );
+}
+
+class GameIllustration extends StatelessWidget {
+  final String game;
+  const GameIllustration({super.key, required this.game});
+  Widget tile(Widget child, Color color, {double size = 42}) => Container(
+    width: size, height: size, alignment: Alignment.center,
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: Colors.white38),
+      boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 4))]),
+    child: child,
+  );
+  @override
+  Widget build(BuildContext context) {
+    if (game == 'Memory') {
+      return SizedBox(width: 92, height: 82, child: Stack(alignment: Alignment.center, children: [
+        Transform.translate(offset: const Offset(-15, 0), child: Transform.rotate(angle: -0.22, child: tile(const Icon(Icons.auto_awesome, color: Colors.white, size: 30), const Color(0xFF8F61E5), size: 58))),
+        Transform.translate(offset: const Offset(15, 3), child: Transform.rotate(angle: 0.18, child: tile(const Icon(Icons.favorite_rounded, color: Colors.white, size: 30), const Color(0xFFFF72AE), size: 58))),
+      ]));
+    }
+    if (game == 'XO') {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        Transform.rotate(angle: -0.12, child: tile(const Text('X', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900)), const Color(0xFF8C76FF))),
+        const SizedBox(width: 4),
+        Transform.rotate(angle: 0.12, child: tile(const Text('O', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900)), const Color(0xFFFF77B4))),
+      ]);
+    }
+    if (game == 'Hangman') {
+      return Transform.rotate(angle: -0.08, child: tile(const Text('A ?', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)), const Color(0xFF38BAA5), size: 74));
+    }
+    if (game == 'Mastermind') {
+      return SizedBox(width: 86, height: 78, child: GridView.count(
+        physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.zero,
+        crossAxisCount: 2, mainAxisSpacing: 7, crossAxisSpacing: 7,
+        children: const [Color(0xFFFFCE56), Color(0xFFFF729F), Color(0xFF66D8EF), Color(0xFFB398FF)].map((c) =>
+          DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(
+            center: Alignment(-0.4,-0.5), colors: [Colors.white, c, c]),
+            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0,3))])))).toList(),
+      ));
+    }
+    return SizedBox(width: 90, height: 76, child: Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: const Color(0xFF648BFF), borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.white38)),
+      child: GridView.count(physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.zero, crossAxisCount: 4, mainAxisSpacing: 4, crossAxisSpacing: 4,
+        children: List.generate(12, (i) => DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: i == 5 || i == 10 ? const Color(0xFFFFD15C) : i == 8 || i == 9 ? pink : bg))),
+      ),
+    ));
+  }
 }
