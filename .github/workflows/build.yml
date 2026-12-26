@@ -26,7 +26,8 @@ jobs:
           cache: true
 
       - name: Generate Android platform files
-        run: flutter create --project-name yang --org com.yanggames --platforms android /tmp/yang_android
+        run: |
+          flutter create --project-name yang --org com.yanggames --platforms android /tmp/yang_android
           mkdir -p android
           cp -R /tmp/yang_android/android/. android/
 
