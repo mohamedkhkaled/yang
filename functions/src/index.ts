@@ -185,6 +185,7 @@ export const submitMove = onCall(async (request) => {
       const matched = [...state.matched] as number[];
       if (matched.includes(card)) reject("That card is already matched.");
       const open = [...state.open] as number[];
+      if (open.includes(card)) reject("That card is already open.");
       const revealed = { ...state.revealed } as Record<string, number>;
       // A mismatched pair remains visible until the next player's move.
       if (open.length === 2) {
