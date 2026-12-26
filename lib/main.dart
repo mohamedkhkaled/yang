@@ -1,7 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +13,8 @@ const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4'];
 // Replace these with the Cloudinary cloud name and unsigned upload preset.
 const cloudinaryCloudName = 'wqwqo4ro';
 const cloudinaryUploadPreset = 'iivf10lz';
+// Set this to the Worker URL after deploying backend/worker.
+const workerBaseUrl = 'https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev';
 
 Future<List<String>> uploadMemoryImages(List<XFile> files) async {
   if (cloudinaryCloudName == 'YOUR_CLOUD_NAME' || cloudinaryUploadPreset == 'YOUR_UNSIGNED_UPLOAD_PRESET') {
@@ -39,9 +40,25 @@ Future<List<String>> uploadMemoryImages(List<XFile> files) async {
   return urls;
 }
 
-Future<Map<String, dynamic>> callFunction(String name, Map<String, dynamic> data) async {
-  final result = await FirebaseFunctions.instance.httpsCallable(name).call(data);
-  return Map<String, dynamic>.from(result.data as Map);
+Future<Map<String, dynamic>> callApi(String method, String path, [Map<String, dynamic>? data]) async {
+  if (workerBaseUrl.contains('YOUR-WORKER-NAME')) {
+    throw Exception('The game server URL has not been connected yet.');
+  }
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) throw Exception('Sign in first.');
+  final token = await user.getIdToken();
+  final uri = Uri.parse('$workerBaseUrl$path');
+  final response = method == 'GET'
+      ? await http.get(uri, headers: {'Authorization': 'Bearer $token'})
+      : await http.post(uri, headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        }, body: jsonEncode(data ?? {}));
+  final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    throw Exception(decoded['error'] ?? 'Game server request failed.');
+  }
+  return decoded;
 }
 
 Future<void> main() async {
@@ -84,7 +101,7 @@ class HomeScreen extends StatelessWidget {
         );
         imageUrls = await uploadMemoryImages(picked);
       }
-      final result = await callFunction('createRoom', {
+      final result = await callApi('POST', '/rooms', {
         'game': game,
         if (game == 'Memory') 'imageUrls': imageUrls,
       });
@@ -98,7 +115,7 @@ class HomeScreen extends StatelessWidget {
   Future<void> join(BuildContext context, String code) async {
     try {
       final normalized = code.trim().toUpperCase();
-      await callFunction('joinRoom', {'code': normalized});
+      await callApi('POST', '/rooms/$normalized/join');
       if (context.mounted) {
         Navigator.push(context, MaterialPageRoute(builder: (_) => RoomScreen(code: normalized)));
       }
@@ -166,77 +183,122 @@ class HomeScreen extends StatelessWidget {
   );
 }
 
-class RoomScreen extends StatelessWidget {
+class RoomScreen extends StatefulWidget {
   final String code;
   const RoomScreen({super.key, required this.code});
 
   @override
+  State<RoomScreen> createState() => _RoomScreenState();
+}
+
+class _RoomScreenState extends State<RoomScreen> {
+  Map<String, dynamic>? room;
+  String? error;
+  Timer? poller;
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+    poller = Timer.periodic(const Duration(seconds: 1), (_) => refresh());
+  }
+
+  @override
+  void dispose() {
+    poller?.cancel();
+    super.dispose();
+  }
+
+  Future<void> refresh() async {
+    try {
+      final result = await callApi('GET', '/rooms/${widget.code}');
+      if (!mounted) return;
+      setState(() {
+        room = Map<String, dynamic>.from(result['room'] as Map);
+        error = null;
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        error = e.toString();
+        loading = false;
+      });
+    }
+  }
+
+  Future<void> move(String action, dynamic value) async {
+    try {
+      await callApi('POST', '/rooms/${widget.code}/move', {'action': action, 'value': value});
+      await refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      await refresh();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final ref = FirebaseFirestore.instance.collection('rooms').doc(code);
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final current = room;
     return Scaffold(
-      appBar: AppBar(title: Text('Room $code'), backgroundColor: bg),
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: ref.snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Text('Room error: ${snapshot.error}'));
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-          if (!snapshot.data!.exists) return const Center(child: Text('Room closed'));
-          final data = snapshot.data!.data()!;
-          final players = Map<String, dynamic>.from(data['players'] as Map);
-          final state = Map<String, dynamic>.from(data['publicState'] as Map);
-          final turn = data['turn'] as String;
-          if (players.length < 2) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Waiting for player 2...'),
-                  const SizedBox(height: 10),
-                  const Text('Share this code'),
-                  SelectableText(code, style: const TextStyle(fontSize: 34, color: pink, fontWeight: FontWeight.bold)),
-                ],
-              ),
-            );
-          }
-          final isPlayerOne = players[uid] == 'Player 1';
-          final otherPlayer = players.keys.firstWhere((player) => player != uid);
-          final finished = (state['winner'] ?? '') != '';
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  finished ? 'Game finished: ${state['winner']}' : turn == uid ? 'Your turn' : 'Opponent turn',
-                  style: const TextStyle(color: pink, fontSize: 18),
-                ),
-              ),
-              if (data['game'] == 'Memory')
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text('Pairs: ${(state['scores'] as Map?)?[uid] ?? 0} • Opponent: ${(state['scores'] as Map?)?[otherPlayer] ?? 0}'),
-                ),
-              Expanded(
-                child: GameBoard(
-                  game: data['game'] as String,
-                  state: state,
-                  mark: isPlayerOne ? 'X' : 'O',
-                  enabled: turn == uid && !finished && data['status'] == 'playing',
-                  onMove: (action, value) async {
-                    try {
-                      await callFunction('submitMove', {'code': code, 'action': action, 'value': value});
-                    } catch (e) {
-                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
-                    }
-                  },
-                ),
-              ),
-              if (data['status'] == 'waiting')
-                Text('Waiting for ${players[otherPlayer] ?? 'opponent'}'),
-            ],
-          );
-        },
-      ),
+      appBar: AppBar(title: Text('Room ${widget.code}'), backgroundColor: bg),
+      body: loading && current == null
+          ? const Center(child: CircularProgressIndicator())
+          : error != null && current == null
+              ? Center(child: Text('Room error: $error'))
+              : current == null
+                  ? const Center(child: Text('Room closed'))
+                  : _buildRoom(current),
+    );
+  }
+
+  Widget _buildRoom(Map<String, dynamic> data) {
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final players = Map<String, dynamic>.from(data['players'] as Map);
+    final state = Map<String, dynamic>.from(data['publicState'] as Map);
+    final turn = data['turn'] as String;
+    if (players.length < 2) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Waiting for player 2...'),
+            const SizedBox(height: 10),
+            const Text('Share this code'),
+            SelectableText(widget.code, style: const TextStyle(fontSize: 34, color: pink, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      );
+    }
+    final isPlayerOne = players[uid] == 'Player 1';
+    final otherPlayer = players.keys.firstWhere((player) => player != uid);
+    final finished = (state['winner'] ?? '') != '';
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            finished ? 'Game finished: ${state['winner']}' : turn == uid ? 'Your turn' : 'Opponent turn',
+            style: const TextStyle(color: pink, fontSize: 18),
+          ),
+        ),
+        if (data['game'] == 'Memory')
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Pairs: ${(state['scores'] as Map?)?[uid] ?? 0} • Opponent: ${(state['scores'] as Map?)?[otherPlayer] ?? 0}'),
+          ),
+        Expanded(
+          child: GameBoard(
+            game: data['game'] as String,
+            state: state,
+            mark: isPlayerOne ? 'X' : 'O',
+            enabled: turn == uid && !finished && data['status'] == 'playing',
+            onMove: move,
+          ),
+        ),
+        if (data['status'] == 'waiting') const Text('Waiting for opponent'),
+      ],
     );
   }
 }
