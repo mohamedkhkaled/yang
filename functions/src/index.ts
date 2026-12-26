@@ -62,7 +62,7 @@ export const createRoom = onCall(async (request) => {
         if (game === "Connect 4") publicState = { board: Array(42).fill(""), winner: "" };
         if (game === "Memory") {
           secret.deck = [0,1,2,3,4,5,0,1,2,3,4,5].sort(() => Math.random() - 0.5);
-          publicState = { open: [], matched: [], revealed: {}, winner: "" };
+          publicState = { open: [], matched: [], revealed: {}, scores: { [uid]: 0 }, winner: "" };
         }
         if (game === "Hangman") {
           const words = ["PLANET","PURPLE","GARDEN","PUZZLE","FRIEND","GALAXY"];
@@ -126,6 +126,7 @@ export const submitMove = onCall(async (request) => {
     const secret = privateSnap.data()!;
     const other = Object.keys(players).find((player) => player !== uid)!;
     let finished = false;
+    let nextTurn = other;
 
     if (game === "XO") {
       const index = typeof value === "number" ? value : -1;
@@ -160,6 +161,7 @@ export const submitMove = onCall(async (request) => {
       state.wrong = wrong;
       state.masked = masked;
       state.winner = masked === word ? "Guessed" : wrong >= 6 ? "Out of guesses" : "";
+      if (state.winner) state.answer = word;
       finished = !!state.winner;
     } else if (game === "Mastermind") {
       if (action !== "guess" || typeof value !== "string" || !/^[0-5]{4}$/.test(value) || state.winner) reject("Enter four digits from 0 to 5.");
@@ -175,6 +177,7 @@ export const submitMove = onCall(async (request) => {
       const guesses = [...state.guesses, { value, exact, misplaced }];
       state.guesses = guesses;
       state.winner = exact === 4 ? "Cracked" : guesses.length >= 10 ? "Out of guesses" : "";
+      if (state.winner) state.answer = codeDigits.join("");
       finished = !!state.winner;
     } else if (game === "Memory") {
       const card = typeof value === "number" ? value : -1;
@@ -197,15 +200,19 @@ export const submitMove = onCall(async (request) => {
       if (open.length === 2 && deck[open[0]] === deck[open[1]]) {
         nextMatched = [...matched, ...open];
         open.splice(0,2);
+        nextTurn = uid;
       }
       state.open = open;
       state.matched = nextMatched;
       state.revealed = revealed;
+      const scores = { ...(state.scores ?? {}) } as Record<string, number>;
+      scores[uid] = Number(scores[uid] ?? 0) + (nextMatched.length - matched.length) / 2;
+      state.scores = scores;
       state.winner = nextMatched.length === 12 ? "Completed" : "";
       finished = !!state.winner;
     }
     tx.update(roomRef, {
-      publicState: state, turn: finished ? uid : other,
+      publicState: state, turn: finished ? uid : nextTurn,
       status: finished ? "finished" : "playing",
       updatedAt: FieldValue.serverTimestamp()
     });
