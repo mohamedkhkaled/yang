@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -5,8 +7,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
-import 'dart:convert';
 
 const bg = Color(0xFF100B20), panel = Color(0xFF211536), pink = Color(0xFFFF65B8), purple = Color(0xFFB58AFF);
 const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4'];
@@ -27,7 +27,7 @@ Future<List<String>> uploadMemoryImages(List<XFile> files) async {
     final streamed = await request.send();
     final response = await http.Response.fromStream(streamed);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('Image upload failed (\u0024{response.statusCode}).');
+      throw Exception('Image upload failed (' + response.statusCode.toString() + ').');
     }
     final result = jsonDecode(response.body) as Map<String, dynamic>;
     final url = result['secure_url'];
