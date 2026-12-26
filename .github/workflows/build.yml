@@ -13,6 +13,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check Cloudflare Worker syntax
+        run: node --input-type=module --check < backend/worker/src/index.js
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
