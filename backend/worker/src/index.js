@@ -61,13 +61,9 @@ function initial(game, uid, images) {
     secret.deck = shuffle(Array.from({length:images.length}, (_,i)=>[i,i]).flat());
     state = { imageUrls:images, open:[], matched:[], revealed:{}, scores:{[uid]:0}, winner:"", mismatchAt:0 };
   }
-  if (game === "Hangman") {
-    secret.word = ["PLANET","PURPLE","GARDEN","PUZZLE","FRIEND","GALAXY"][randomInt(6)];
-    state = { guessed:[], wrong:0, masked:"_".repeat(secret.word.length), winner:"" };
-  }
-  if (game === "Mastermind") {
-    secret.code = Array.from({length:4},()=>randomInt(6));
-    state = { guesses:[], winner:"" };
+  if (game === "Hangman" || game === "Mastermind") {
+    secret.choices = {};
+    state = { phase:"setup", ready:{}, guesses:{}, winner:"" };
   }
   return { state, secret };
 }
@@ -93,6 +89,22 @@ function publicRoom(row, uid) {
   if (!players[uid]) throw new Error("You are not a member of this room.");
   if (row.game === "Memory" && state.mismatchAt && Date.now() - state.mismatchAt >= 1100) {
     state.open = []; state.revealed = {}; state.mismatchAt = 0;
+  }
+  if (row.game === "Hangman" || row.game === "Mastermind") {
+    const secret = JSON.parse(row.private_state);
+    const other = Object.keys(players).find(p => p !== uid);
+    state.myChoice = !!secret.choices?.[uid];
+    state.myGuesses = state.guesses?.[uid] || [];
+    state.opponentGuesses = state.guesses?.[other] || [];
+    if (row.game === "Hangman") {
+      const target = secret.choices?.[other] || "";
+      const letters = state.myGuesses.map(g => g.value);
+      state.masked = target ? [...target].map(c => letters.includes(c) ? c : "_").join("") : "_____";
+      state.guessed = letters;
+      state.wrong = state.myGuesses.filter(g => !g.hit).length;
+      if (state.winner) state.answer = target;
+    }
+    state.guesses = state.myGuesses;
   }
   return { game:row.game, players, turn:row.turn, status:row.status, publicState:state };
 }
@@ -134,7 +146,7 @@ async function submitMove(roomCode, request, env, uid) {
   if(!row) return fail("Room not found.",404);
   const players=JSON.parse(row.players);
   if(!players[uid] || row.status!=="playing") return fail("You are not an active player.",403);
-  if(row.turn!==uid) return fail("It is not your turn.",409);
+  if(row.turn!==uid && !(["Hangman","Mastermind"].includes(row.game) && JSON.parse(row.public_state).phase==="setup")) return fail("It is not your turn.",409);
   const state=JSON.parse(row.public_state), secret=JSON.parse(row.private_state);
   const other=Object.keys(players).find(p=>p!==uid);
   let nextTurn=other, finished=false;
@@ -152,22 +164,36 @@ async function submitMove(roomCode, request, env, uid) {
     if(r<0) reject("That column is full.");
     const mark=players[uid]==="Player 1"?"X":"O";
     state.board[r*7+col]=mark; state.winner=connectWinner(state.board,r,col,mark); finished=!!state.winner;
-  } else if(row.game==="Hangman") {
-    if(action!=="letter"||typeof value!=="string"||!/^[A-Z]$/.test(value)||state.winner) reject("Invalid letter.");
-    if(state.guessed.includes(value)) reject("Letter already used.");
-    state.guessed.push(value); state.wrong+=secret.word.includes(value)?0:1;
-    state.masked=[...secret.word].map(ch=>state.guessed.includes(ch)?ch:"_").join("");
-    state.winner=state.masked===secret.word?"Guessed":state.wrong>=6?"Out of guesses":"";
-    if(state.winner) state.answer=secret.word; finished=!!state.winner;
-  } else if(row.game==="Mastermind") {
-    if(action!=="guess"||typeof value!=="string"||!/^[0-5]{4}$/.test(value)||state.winner) reject("Enter four digits from 0 to 5.");
-    const digits=[...value].map(Number), remaining=Array(6).fill(0);
-    let exact=0,misplaced=0;
-    secret.code.forEach((d,i)=>{if(d===digits[i]) exact++; else remaining[d]++;});
-    digits.forEach((d,i)=>{if(d!==secret.code[i]&&remaining[d]>0){misplaced++;remaining[d]--;}});
-    state.guesses.push({value,exact,misplaced});
-    state.winner=exact===4?"Cracked":state.guesses.length>=10?"Out of guesses":"";
-    if(state.winner) state.answer=secret.code.join(""); finished=!!state.winner;
+  } else if(row.game==="Hangman" || row.game==="Mastermind") {
+    if (state.winner) reject("Game finished.");
+    secret.choices ||= {};
+    if (state.phase === "setup") {
+      if (action !== "secret" || secret.choices[uid]) reject("Choice already locked.");
+      if (row.game === "Hangman" ? (typeof value !== "string" || !/^[A-Z]{5}$/.test(value)) :
+          (typeof value !== "string" || !/^[0-5]{4}$/.test(value))) reject("Invalid secret.");
+      secret.choices[uid] = value;
+      state.ready[uid] = true;
+      if (secret.choices[other]) { state.phase = "guess"; nextTurn = Object.keys(players).find(p=>players[p]==="Player 1"); }
+      else nextTurn = uid;
+    } else {
+      const target = secret.choices[other];
+      if (!target) reject("Waiting for opponent.");
+      const guesses = state.guesses[uid] ||= [];
+      if (row.game === "Hangman") {
+        if (action !== "letter" || typeof value !== "string" || !/^[A-Z]$/.test(value) || guesses.some(g=>g.value===value)) reject("Invalid letter.");
+        guesses.push({value,hit:target.includes(value)});
+        const letters = guesses.map(g=>g.value);
+        if ([...target].every(c=>letters.includes(c))) state.winner = players[uid];
+      } else {
+        if (action !== "guess" || typeof value !== "string" || !/^[0-5]{4}$/.test(value)) reject("Invalid colors.");
+        let exact=0,misplaced=0; const remaining=Array(6).fill(0);
+        [...target].forEach((c,i)=>{if(c===value[i]) exact++; else remaining[Number(c)]++;});
+        [...value].forEach((c,i)=>{if(c!==target[i] && remaining[Number(c)]>0){misplaced++;remaining[Number(c)]--;}});
+        guesses.push({value,exact,misplaced});
+        if (exact===4) state.winner=players[uid];
+      }
+      finished=!!state.winner;
+    }
   } else if(row.game==="Memory") {
     const card=value, deck=secret.deck;
     if(action!=="flip"||!Number.isInteger(card)||card<0||card>=deck.length||state.winner) reject("Invalid card.");
@@ -188,8 +214,8 @@ async function submitMove(roomCode, request, env, uid) {
     finished=!!state.winner;
   } else reject("Unsupported game.");
   const now=Date.now();
-  const result=await env.DB.prepare("UPDATE rooms SET public_state=?,turn=?,status=?,updated_at=?,version=version+1 WHERE code=? AND turn=? AND version=?")
-    .bind(JSON.stringify(state),finished?uid:nextTurn,finished?"finished":"playing",now,roomCode,uid,row.version).run();
+  const result=await env.DB.prepare("UPDATE rooms SET public_state=?,private_state=?,turn=?,status=?,updated_at=?,version=version+1 WHERE code=? AND version=?")
+    .bind(JSON.stringify(state),JSON.stringify(secret),finished?uid:nextTurn,finished?"finished":"playing",now,roomCode,row.version).run();
   if(!result.meta.changes) return fail("The room changed. Refresh and try again.",409);
   return json({ok:true});
 }
