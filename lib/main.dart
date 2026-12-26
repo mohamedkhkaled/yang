@@ -14,7 +14,7 @@ const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4'];
 const cloudinaryCloudName = 'wqwqo4ro';
 const cloudinaryUploadPreset = 'iivf10lz';
 // Set this to the Worker URL after deploying backend/worker.
-const workerBaseUrl = 'https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev';
+const workerBaseUrl = 'https://yang.panzer-20000027.workers.dev';
 
 Future<List<String>> uploadMemoryImages(List<XFile> files) async {
   if (cloudinaryCloudName == 'YOUR_CLOUD_NAME' || cloudinaryUploadPreset == 'YOUR_UNSIGNED_UPLOAD_PRESET') {
