@@ -12,8 +12,8 @@ const bg = Color(0xFF100B20), panel = Color(0xFF211536), pink = Color(0xFFFF65B8
 const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4'];
 
 // Replace these with the Cloudinary cloud name and unsigned upload preset.
-const cloudinaryCloudName = 'YOUR_CLOUD_NAME';
-const cloudinaryUploadPreset = 'YOUR_UNSIGNED_UPLOAD_PRESET';
+const cloudinaryCloudName = 'wqwqo4ro';
+const cloudinaryUploadPreset = 'iivf10lz';
 
 Future<List<String>> uploadMemoryImages(List<XFile> files) async {
   if (cloudinaryCloudName == 'YOUR_CLOUD_NAME' || cloudinaryUploadPreset == 'YOUR_UNSIGNED_UPLOAD_PRESET') {
