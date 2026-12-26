@@ -3,9 +3,41 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
+import 'dart:convert';
 
 const bg = Color(0xFF100B20), panel = Color(0xFF211536), pink = Color(0xFFFF65B8), purple = Color(0xFFB58AFF);
 const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4'];
+
+// Replace these with the Cloudinary cloud name and unsigned upload preset.
+const cloudinaryCloudName = 'YOUR_CLOUD_NAME';
+const cloudinaryUploadPreset = 'YOUR_UNSIGNED_UPLOAD_PRESET';
+
+Future<List<String>> uploadMemoryImages(List<XFile> files) async {
+  if (cloudinaryCloudName == 'YOUR_CLOUD_NAME' || cloudinaryUploadPreset == 'YOUR_UNSIGNED_UPLOAD_PRESET') {
+    throw Exception('Cloudinary setup is not finished yet.');
+  }
+  final urls = <String>[];
+  for (final file in files) {
+    final request = http.MultipartRequest('POST', Uri.parse('https://api.cloudinary.com/v1_1/$cloudinaryCloudName/image/upload'));
+    request.fields['upload_preset'] = cloudinaryUploadPreset;
+    request.files.add(await http.MultipartFile.fromPath('file', file.path));
+    final streamed = await request.send();
+    final response = await http.Response.fromStream(streamed);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Image upload failed (\u0024{response.statusCode}).');
+    }
+    final result = jsonDecode(response.body) as Map<String, dynamic>;
+    final url = result['secure_url'];
+    if (url is! String || !url.startsWith('https://res.cloudinary.com/')) {
+      throw Exception('Cloudinary returned an invalid image URL.');
+    }
+    urls.add(url);
+  }
+  return urls;
+}
 
 Future<Map<String, dynamic>> callFunction(String name, Map<String, dynamic> data) async {
   final result = await FirebaseFunctions.instance.httpsCallable(name).call(data);
@@ -38,11 +70,26 @@ class HomeScreen extends StatelessWidget {
 
   Future<void> create(BuildContext context, String game) async {
     try {
-      final result = await callFunction('createRoom', {'game': game});
-      final code = result['code'] as String;
-      if (context.mounted) {
-        Navigator.push(context, MaterialPageRoute(builder: (_) => RoomScreen(code: code)));
+      List<String> imageUrls = [];
+      if (game == 'Memory') {
+        final picked = await ImagePicker().pickMultiImage(imageQuality: 85);
+        if (picked.length < 2 || picked.length > 12) {
+          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Choose between 2 and 12 images for Memory.')),
+          );
+          return;
+        }
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Uploading ${picked.length} images...')),
+        );
+        imageUrls = await uploadMemoryImages(picked);
       }
+      final result = await callFunction('createRoom', {
+        'game': game,
+        if (game == 'Memory') 'imageUrls': imageUrls,
+      });
+      final code = result['code'] as String;
+      if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => RoomScreen(code: code)));
     } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
@@ -76,7 +123,7 @@ class HomeScreen extends StatelessWidget {
               color: panel,
               child: ListTile(
                 title: Text(game, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: const Text('Online • 2 players'),
+                subtitle: Text(game == 'Memory' ? 'Online • 2 players • Upload your photos' : 'Online • 2 players'),
                 trailing: const Icon(Icons.chevron_right, color: pink),
                 onTap: () => create(context, game),
               ),
@@ -252,20 +299,25 @@ class GameBoard extends StatelessWidget {
       final open = List<int>.from(state['open'] as List);
       final matched = List<int>.from(state['matched'] as List);
       final revealed = Map<String, dynamic>.from(state['revealed'] as Map);
+      final imageUrls = List<String>.from(state['imageUrls'] as List);
       return GridView.builder(
-        padding: const EdgeInsets.all(20),
-        itemCount: 12,
+        padding: const EdgeInsets.all(16),
+        itemCount: imageUrls.length * 2,
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8,
         ),
         itemBuilder: (_, i) {
           final visible = matched.contains(i) || open.contains(i);
-          final value = revealed['$i'];
+          final imageIndex = revealed['$i'] as int?;
           return InkWell(
             onTap: !enabled || matched.contains(i) || open.contains(i) ? null : () => onMove('flip', i),
             child: Container(
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12)),
-              child: Center(child: Text(visible ? '${value ?? '?'}' : '?', style: const TextStyle(fontSize: 30, color: purple))),
+              child: visible && imageIndex != null
+                ? Image.network(imageUrls[imageIndex], fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: pink)))
+                : const Center(child: Icon(Icons.question_mark, color: purple, size: 32)),
             ),
           );
         },
