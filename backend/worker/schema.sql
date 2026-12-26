@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS rooms (
   public_state TEXT NOT NULL,
   private_state TEXT NOT NULL,
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  version INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_rooms_created_at ON rooms(created_at);
