@@ -299,6 +299,8 @@ class GameBoard extends StatelessWidget {
     return _MastermindBoard(
       enabled: enabled,
       guesses: List<Map<String, dynamic>>.from((state['guesses'] as List).map((item) => Map<String, dynamic>.from(item as Map))),
+      answer: state['answer'] as String?,
+      winner: state['winner'] as String? ?? '',
       onGuess: (value) => onMove('guess', value),
     );
   }
@@ -307,8 +309,10 @@ class GameBoard extends StatelessWidget {
 class _MastermindBoard extends StatefulWidget {
   final bool enabled;
   final List<Map<String, dynamic>> guesses;
+  final String? answer;
+  final String winner;
   final ValueChanged<String> onGuess;
-  const _MastermindBoard({required this.enabled, required this.guesses, required this.onGuess});
+  const _MastermindBoard({required this.enabled, required this.guesses, required this.answer, required this.winner, required this.onGuess});
 
   @override
   State<_MastermindBoard> createState() => _MastermindBoardState();
@@ -340,8 +344,8 @@ class _MastermindBoardState extends State<_MastermindBoard> {
         onPressed: !widget.enabled ? null : () => submit(controller.text),
         child: const Text('Submit guess'),
       ),
-      if (widget.guesses.isNotEmpty && !widget.enabled && widget.guesses.last['exact'] == 4)
-        const Text('Code cracked!', style: TextStyle(color: pink, fontSize: 20)),
+      if (widget.winner.isNotEmpty)
+        Text('Result: ${widget.winner} • Secret code: ${widget.answer ?? 'Hidden'}', style: const TextStyle(color: pink, fontSize: 20)),
       for (final guess in widget.guesses.reversed)
         ListTile(
           title: Text(guess['value'].toString()),
