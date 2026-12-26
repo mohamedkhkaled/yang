@@ -152,7 +152,7 @@ class RoomScreen extends StatelessWidget {
               ),
             );
           }
-          final isPlayerOne = players.keys.first == uid;
+          final isPlayerOne = players[uid] == 'Player 1';
           final otherPlayer = players.keys.firstWhere((player) => player != uid);
           final finished = (state['winner'] ?? '') != '';
           return Column(
