@@ -128,23 +128,25 @@ export const submitMove = onCall(async (request) => {
     let finished = false;
 
     if (game === "XO") {
-      if (action !== "place" || !Number.isInteger(value) || value < 0 || value > 8 || state.winner) reject("Invalid square.");
+      const index = typeof value === "number" ? value : -1;
+      if (action !== "place" || !Number.isInteger(index) || index < 0 || index > 8 || state.winner) reject("Invalid square.");
       const board = [...state.board] as string[];
-      if (board[value] !== "") reject("That square is occupied.");
-      board[value] = players[uid] === "Player 1" ? "X" : "O";
+      if (board[index] !== "") reject("That square is occupied.");
+      board[index] = players[uid] === "Player 1" ? "X" : "O";
       state.board = board;
       state.winner = xoWinner(board);
       finished = !!state.winner;
     } else if (game === "Connect 4") {
-      if (action !== "drop" || !Number.isInteger(value) || value < 0 || value > 6 || state.winner) reject("Invalid column.");
+      const column = typeof value === "number" ? value : -1;
+      if (action !== "drop" || !Number.isInteger(column) || column < 0 || column > 6 || state.winner) reject("Invalid column.");
       const board = [...state.board] as string[];
       let row = -1;
-      for (let r=5; r>=0; r--) if (board[r*7+value] === "") { row=r; break; }
+      for (let r=5; r>=0; r--) if (board[r*7+column] === "") { row=r; break; }
       if (row < 0) reject("That column is full.");
       const mark = players[uid] === "Player 1" ? "X" : "O";
-      board[row*7+value] = mark;
+      board[row*7+column] = mark;
       state.board = board;
-      state.winner = connectWinner(board,row,value,mark);
+      state.winner = connectWinner(board,row,column,mark);
       finished = !!state.winner;
     } else if (game === "Hangman") {
       if (action !== "letter" || typeof value !== "string" || !/^[A-Z]$/.test(value) || state.winner) reject("Invalid letter.");
@@ -175,14 +177,22 @@ export const submitMove = onCall(async (request) => {
       state.winner = exact === 4 ? "Cracked" : guesses.length >= 10 ? "Out of guesses" : "";
       finished = !!state.winner;
     } else if (game === "Memory") {
-      if (action !== "flip" || !Number.isInteger(value) || value < 0 || value > 11 || state.winner) reject("Invalid card.");
+      const card = typeof value === "number" ? value : -1;
+      if (action !== "flip" || !Number.isInteger(card) || card < 0 || card > 11 || state.winner) reject("Invalid card.");
       const matched = [...state.matched] as number[];
-      if (matched.includes(value)) reject("That card is already matched.");
+      if (matched.includes(card)) reject("That card is already matched.");
       const open = [...state.open] as number[];
-      if (open.length >= 2 || open.includes(value)) reject("That card is not available.");
+      const revealed = { ...state.revealed } as Record<string, number>;
+      // A mismatched pair remains visible until the next player's move.
+      if (open.length === 2) {
+        delete revealed[String(open[0])];
+        delete revealed[String(open[1])];
+        open.splice(0, 2);
+      }
+      if (open.includes(card)) reject("That card is not available.");
       const deck = secret.deck as number[];
-      open.push(value);
-      const revealed = { ...state.revealed, [String(value)]: deck[value] };
+      open.push(card);
+      revealed[String(card)] = deck[card];
       let nextMatched = matched;
       if (open.length === 2 && deck[open[0]] === deck[open[1]]) {
         nextMatched = [...matched, ...open];
