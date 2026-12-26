@@ -1,52 +1,82 @@
-
 name: Build Yang App
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Flutter
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Create Flutter Project
-        run: |
-          flutter create --project-name yang --org com.yanggame --platforms android .
+      - name: Generate Android platform files
+        run: flutter create --project-name yang --org com.yanggames --platforms android --overwrite .
 
-      - name: Set App Name
+      - name: Configure Google Services plugin
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          settings = Path("android/settings.gradle")
+          app = Path("android/app/build.gradle")
+          if not settings.exists():
+              settings = Path("android/settings.gradle.kts")
+          if not app.exists():
+              app = Path("android/app/build.gradle.kts")
+          s = settings.read_text()
+          a = app.read_text()
+          if settings.suffix == ".kts":
+              loader = 'id("dev.flutter.flutter-plugin-loader")'
+              line = '    id("com.google.gms.google-services") version "4.4.2" apply false'
+              if "com.google.gms.google-services" not in s:
+                  s = s.replace(loader, loader + '\n' + line)
+              plugin = '    id("com.android.application")'
+              apply = '    id("com.google.gms.google-services")'
+              if "com.google.gms.google-services" not in a:
+                  a = a.replace(plugin, plugin + '\n' + apply)
+          else:
+              loader = 'id "dev.flutter.flutter-plugin-loader"'
+              line = '    id "com.google.gms.google-services" version "4.4.2" apply false'
+              if "com.google.gms.google-services" not in s:
+                  s = s.replace(loader, loader + '\n' + line)
+              plugin = 'id "com.android.application"'
+              apply = 'id "com.google.gms.google-services"'
+              if "com.google.gms.google-services" not in a:
+                  a = a.replace(plugin, plugin + '\n    ' + apply)
+          settings.write_text(s)
+          app.write_text(a)
+          PY
+
+      - name: Set app display name
         run: |
           sed -i 's/android:label="yang"/android:label="Yang💞"/' android/app/src/main/AndroidManifest.xml
 
-      - name: Save Project Files
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "Initialize Yang Flutter app" || echo "No changes"
-          git push
+      - name: Verify Firebase config
+        run: test -f android/app/google-services.json
 
-      - name: Install Dependencies
+      - name: Install packages
         run: flutter pub get
 
-      - name: Build APK
+      - name: Analyze Dart code
+        run: flutter analyze
+
+      - name: Build release APK
         run: flutter build apk --release
 
       - name: Upload APK
