@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "183226533753",
+    "project_id": "yang-5bf53",
+    "storage_bucket": "yang-5bf53.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:183226533753:android:7af82b75b4d03f6a1d11a8",
+        "android_client_info": {
+          "package_name": "com.yanggames.yang"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3xbXMR1FDy3sJAzo8EElrHXMX6hSX5d8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
