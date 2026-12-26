@@ -164,6 +164,11 @@ class RoomScreen extends StatelessWidget {
                   style: const TextStyle(color: pink, fontSize: 18),
                 ),
               ),
+              if (data['game'] == 'Memory')
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('Pairs: ${(state['scores'] as Map?)?[uid] ?? 0} • Opponent: ${(state['scores'] as Map?)?[otherPlayer] ?? 0}'),
+                ),
               Expanded(
                 child: GameBoard(
                   game: data['game'] as String,
@@ -275,6 +280,7 @@ class GameBoard extends StatelessWidget {
           Text(masked.split('').join(' '), textAlign: TextAlign.center, style: const TextStyle(fontSize: 28, letterSpacing: 4)),
           const SizedBox(height: 10),
           Text('Wrong guesses: ${state['wrong']}/6', textAlign: TextAlign.center),
+          if ((state['winner'] ?? '') != '') Text('Word: ${state['answer']}', textAlign: TextAlign.center, style: const TextStyle(color: pink, fontSize: 20)),
           const SizedBox(height: 25),
           Wrap(
             spacing: 6,
@@ -334,6 +340,8 @@ class _MastermindBoardState extends State<_MastermindBoard> {
         onPressed: !widget.enabled ? null : () => submit(controller.text),
         child: const Text('Submit guess'),
       ),
+      if (widget.guesses.isNotEmpty && !widget.enabled && widget.guesses.last['exact'] == 4)
+        const Text('Code cracked!', style: TextStyle(color: pink, fontSize: 20)),
       for (final guess in widget.guesses.reversed)
         ListTile(
           title: Text(guess['value'].toString()),
