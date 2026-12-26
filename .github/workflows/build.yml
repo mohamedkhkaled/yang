@@ -1,0 +1,56 @@
+
+name: Build Yang App
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Flutter Project
+        run: |
+          flutter create --project-name yang --org com.yanggame --platforms android .
+
+      - name: Set App Name
+        run: |
+          sed -i 's/android:label="yang"/android:label="Yang💞"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Save Project Files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Initialize Yang Flutter app" || echo "No changes"
+          git push
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Yang-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
