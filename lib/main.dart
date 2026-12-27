@@ -732,24 +732,27 @@ class LudoBoard extends StatelessWidget {
     final theirs=List<int>.from(state['opponentTokens'] as List? ?? [-1,-1,-1,-1]);
     final dice=state['dice'] as int? ?? 0;
     final start=playerOne?0:26,enemyStart=playerOne?26:0;
+    final mineHome=playerOne?homesOne:homesTwo,enemyHome=playerOne?homesTwo:homesOne;
+    final mineLane=playerOne?laneOne:laneTwo,enemyLane=playerOne?laneTwo:laneOne;
+    final mineColor=playerOne?pink:purple,enemyColor=playerOne?purple:pink;
     bool canMove(int p)=>p==-1?dice==6:p<57&&p+dice<=57;
     final ownAt=<String,List<int>>{},enemyAt=<String,List<int>>{};
     String key(List<int> cell)=>'${cell[0]},${cell[1]}';
     for(var i=0;i<4;i++){
       final p=mine[i];
-      final cell=p==-1?homesOne[i]:p<52?track[(start+p)%52]:laneOne[p-52];
+      final cell=p==-1?mineHome[i]:p<52?track[(start+p)%52]:mineLane[p-52];
       (ownAt[key(cell)]??=[]).add(i);
       final q=theirs[i];
-      final enemyCell=q==-1?homesTwo[i]:q<52?track[(enemyStart+q)%52]:laneTwo[q-52];
+      final enemyCell=q==-1?enemyHome[i]:q<52?track[(enemyStart+q)%52]:enemyLane[q-52];
       (enemyAt[key(enemyCell)]??=[]).add(i);
     }
     final trackKeys=track.map(key).toSet();
     final laneOneKeys=laneOne.map(key).toSet(),laneTwoKeys=laneTwo.map(key).toSet();
     return Column(children:[
       Padding(padding:const EdgeInsets.all(7),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-        Text('أنت • ${mine.where((p)=>p==57).length}/4',style:const TextStyle(color:pink,fontWeight:FontWeight.bold)),
+        Text('أنت • ${mine.where((p)=>p==57).length}/4',style:TextStyle(color:mineColor,fontWeight:FontWeight.bold)),
         Container(width:54,height:54,alignment:Alignment.center,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(14)),child:Text(dice==0?'🎲':'$dice',style:const TextStyle(color:bg,fontSize:28,fontWeight:FontWeight.bold))),
-        Text('الخصم • ${theirs.where((p)=>p==57).length}/4',style:const TextStyle(color:purple,fontWeight:FontWeight.bold)),
+        Text('الخصم • ${theirs.where((p)=>p==57).length}/4',style:TextStyle(color:enemyColor,fontWeight:FontWeight.bold)),
       ])),
       Expanded(child:Center(child:AspectRatio(aspectRatio:1,child:GridView.builder(
         physics:const NeverScrollableScrollPhysics(),padding:const EdgeInsets.all(3),itemCount:225,
@@ -768,8 +771,8 @@ class LudoBoard extends StatelessWidget {
           if(isCenter)color=const Color(0xFF4A365E);
           final own=ownAt[k]??[],enemy=enemyAt[k]??[];
           final tokenWidgets=<Widget>[];
-          for(final t in own)tokenWidgets.add(Container(width:12,height:12,decoration:const BoxDecoration(color:pink,shape:BoxShape.circle,border:Border.fromBorderSide(BorderSide(color:Colors.white,width:1)))));
-          for(final t in enemy)tokenWidgets.add(Container(width:12,height:12,decoration:const BoxDecoration(color:purple,shape:BoxShape.circle,border:Border.fromBorderSide(BorderSide(color:Colors.white,width:1)))));
+          for(final t in own)tokenWidgets.add(Container(width:12,height:12,decoration:BoxDecoration(color:mineColor,shape:BoxShape.circle,border:const Border.fromBorderSide(BorderSide(color:Colors.white,width:1)))));
+          for(final t in enemy)tokenWidgets.add(Container(width:12,height:12,decoration:BoxDecoration(color:enemyColor,shape:BoxShape.circle,border:const Border.fromBorderSide(BorderSide(color:Colors.white,width:1)))));
           final ownToken=own.isNotEmpty?own.first:null;
           return InkWell(
             onTap:enabled&&dice>0&&ownToken!=null&&canMove(mine[ownToken])?()=>onMove('token',ownToken):null,
