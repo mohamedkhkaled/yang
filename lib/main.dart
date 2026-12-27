@@ -819,6 +819,15 @@ class GameIllustration extends StatelessWidget {
     if (game == 'Hangman') {
       return Transform.rotate(angle: -0.08, child: tile(const Text('A ?', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)), const Color(0xFF38BAA5), size: 74));
     }
+    if (game == 'Ludo') {
+      return SizedBox(width:90,height:76,child:Center(child:Icon(Icons.casino_rounded,size:68,color:Colors.white)));
+    }
+    if (game == 'Battleship') {
+      return SizedBox(width:90,height:76,child:Center(child:Icon(Icons.directions_boat_filled_rounded,size:68,color:Colors.white)));
+    }
+    if (game == 'Dots & Boxes') {
+      return SizedBox(width:90,height:76,child:Center(child:Icon(Icons.grid_4x4_rounded,size:68,color:Colors.white)));
+    }
     if (game == 'Mastermind') {
       const colors = [
         Color(0xFFFFCE56),
