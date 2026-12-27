@@ -671,14 +671,37 @@ class GameIllustration extends StatelessWidget {
       return Transform.rotate(angle: -0.08, child: tile(const Text('A ?', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)), const Color(0xFF38BAA5), size: 74));
     }
     if (game == 'Mastermind') {
-      return SizedBox(width: 86, height: 78, child: GridView.count(
-        physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.zero,
-        crossAxisCount: 2, mainAxisSpacing: 7, crossAxisSpacing: 7,
-        children: const [Color(0xFFFFCE56), Color(0xFFFF729F), Color(0xFF66D8EF), Color(0xFFB398FF)].map((c) =>
-          DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(
-            center: Alignment(-0.4,-0.5), colors: [Colors.white, c, c]),
-            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0,3))])))).toList(),
-      ));
+      const colors = [
+        Color(0xFFFFCE56),
+        Color(0xFFFF729F),
+        Color(0xFF66D8EF),
+        Color(0xFFB398FF),
+      ];
+      return SizedBox(
+        width: 86,
+        height: 78,
+        child: GridView.count(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          crossAxisCount: 2,
+          mainAxisSpacing: 7,
+          crossAxisSpacing: 7,
+          children: colors.map<Widget>((c) {
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  center: const Alignment(-0.4, -0.5),
+                  colors: [Colors.white, c, c],
+                ),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 3)),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+      );
     }
     return SizedBox(width: 90, height: 76, child: Container(
       padding: const EdgeInsets.all(8),
