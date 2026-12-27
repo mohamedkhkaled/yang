@@ -10,7 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 const bg = Color(0xFF100B20), panel = Color(0xFF211536), pink = Color(0xFFFF65B8), purple = Color(0xFFB58AFF);
-const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4', 'Ludo', 'Battleship', 'Dots & Boxes', 'ارسم وخمّن'];
+const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4', 'Ludo', 'Battleship', 'ارسم وخمّن'];
 
 // Replace these with the Cloudinary cloud name and unsigned upload preset.
 const cloudinaryCloudName = 'wqwqo4ro';
@@ -283,10 +283,9 @@ const gameColors = <List<Color>>[
   [Color(0xFF277ABF), Color(0xFF333D8A)],
   [Color(0xFF2E9B76), Color(0xFF185B57)],
   [Color(0xFF2878A8), Color(0xFF243D72)],
-  [Color(0xFFB27643), Color(0xFF75417D)],
   [Color(0xFFB33F86), Color(0xFF56318D)],
 ];
-const gameIcons = [Icons.style_rounded, Icons.close_rounded, Icons.text_fields_rounded, Icons.palette_rounded, Icons.grid_view_rounded, Icons.casino_rounded, Icons.directions_boat_rounded, Icons.grid_on_rounded, Icons.brush_rounded];
+const gameIcons = [Icons.style_rounded, Icons.close_rounded, Icons.text_fields_rounded, Icons.palette_rounded, Icons.grid_view_rounded, Icons.casino_rounded, Icons.directions_boat_rounded, Icons.brush_rounded];
 
 class GameTile extends StatefulWidget {
   final String game;
@@ -590,33 +589,6 @@ class GameBoard extends StatelessWidget {
           final shot=shots.where((x)=>x['i']==i).firstOrNull;
           return InkWell(onTap: enabled && shot==null ? ()=>onMove('shot',i) : null, child: Container(decoration: BoxDecoration(color: shot==null?const Color(0xFF244B70):shot['hit']==true?pink:const Color(0xFF52677A),borderRadius: BorderRadius.circular(7),border: Border.all(color:Colors.white24)),child: Center(child: Icon(shot==null?Icons.water_drop_rounded:shot['hit']==true?Icons.close_rounded:Icons.circle_outlined,color:Colors.white,size:18))));
         })), const Padding(padding: EdgeInsets.only(bottom:12), child: Text('Pink = hit  •  Grey = miss', style: TextStyle(color:Colors.white70))),
-      ]);
-    }
-    if (game == 'Dots & Boxes') {
-      final h=List<bool>.from(state['h'] as List), v=List<bool>.from(state['v'] as List);
-      final boxes=List<String>.from(state['boxes'] as List);
-      final scores=Map<String,dynamic>.from(state['scores'] as Map? ?? {});
-      final you=mark=='X'?'Player 1':'Player 2', opponent=mark=='X'?'Player 2':'Player 1';
-      return Column(children: [
-        Padding(padding: const EdgeInsets.symmetric(horizontal:8,vertical:10),child: Text('You ${scores[you]??0}  •  Opponent ${scores[opponent]??0}  •  64 boxes',style: const TextStyle(fontSize:16,fontWeight:FontWeight.bold))),
-        Expanded(child: Center(child: AspectRatio(aspectRatio:1,child: GridView.builder(physics: const NeverScrollableScrollPhysics(),padding: const EdgeInsets.all(5),itemCount:289,gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:17),itemBuilder:(_,i) {
-          final r=i~/17,c=i%17;
-          if(r.isEven && c.isEven) return const Center(child: CircleAvatar(radius:2.4,backgroundColor:Colors.white));
-          if(r.isEven && c.isOdd) {
-            final edge=(r~/2)*8+c~/2;
-            return InkWell(onTap:enabled&&!h[edge]?()=>onMove('edge',edge):null,
-              child:SizedBox.expand(child:Center(child:Container(height:5,margin:const EdgeInsets.symmetric(horizontal:0.5),
-                decoration:BoxDecoration(color:h[edge]?pink:Colors.white24,borderRadius:BorderRadius.circular(4))))));
-          }
-          if(r.isOdd && c.isEven) {
-            final edge=72+(r~/2)*9+c~/2, local=edge-72;
-            return InkWell(onTap:enabled&&!v[local]?()=>onMove('edge',edge):null,
-              child:SizedBox.expand(child:Center(child:Container(width:5,margin:const EdgeInsets.symmetric(vertical:0.5),
-                decoration:BoxDecoration(color:v[local]?purple:Colors.white24,borderRadius:BorderRadius.circular(4))))));
-          }
-          final owner=boxes[(r~/2)*8+c~/2];
-          return Container(margin:const EdgeInsets.all(0.8),decoration:BoxDecoration(color:owner=='Player 1'?pink.withOpacity(.82):owner=='Player 2'?purple.withOpacity(.82):Colors.transparent,borderRadius:BorderRadius.circular(2)));
-        })))),
       ]);
     }
     if (game == 'Hangman') {
@@ -1072,9 +1044,6 @@ class GameIllustration extends StatelessWidget {
     }
     if (game == 'Battleship') {
       return SizedBox(width:90,height:76,child:Center(child:Icon(Icons.directions_boat_filled_rounded,size:68,color:Colors.white)));
-    }
-    if (game == 'Dots & Boxes') {
-      return SizedBox(width:90,height:76,child:Center(child:Icon(Icons.grid_4x4_rounded,size:68,color:Colors.white)));
     }
     if (game == 'ارسم وخمّن') return SizedBox(width:90,height:76,child:Center(child:Icon(Icons.brush_rounded,size:68,color:Colors.white)));
     if (game == 'Mastermind') {
