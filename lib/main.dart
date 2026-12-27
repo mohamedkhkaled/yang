@@ -879,7 +879,7 @@ class _DrawingBoardState extends State<DrawingBoard> {
       })),
       if(drawer) Padding(padding:const EdgeInsets.all(8),child:Row(children:[
         for(final entry in colors.entries) IconButton(onPressed:()=>setState(()=>color=entry.key),icon:Icon(Icons.circle,color:entry.value)),
-        IconButton(onPressed:widget.enabled?()=>widget.onMove('clear',true):null,icon:const Icon(Icons.delete_outline)),
+        IconButton(onPressed:widget.enabled?_queueClear:null,icon:const Icon(Icons.delete_outline)),
       ])) else Padding(padding:const EdgeInsets.all(10),child:Row(children:[
         Expanded(child:TextField(controller:guess,decoration:const InputDecoration(hintText:'اكتب تخمينك',border:OutlineInputBorder()),onSubmitted:(_)=>_sendGuess())),
         const SizedBox(width:8),FilledButton(onPressed:widget.enabled?_sendGuess:null,child:const Text('خمن')),
@@ -897,6 +897,9 @@ class _DrawingBoardState extends State<DrawingBoard> {
     if(points.isEmpty)return;
     final chunk=List<Map<String,dynamic>>.from(points);
     _sendQueue=_sendQueue.then((_)=>widget.onMove('stroke',chunk));
+  }
+  void _queueClear(){
+    _sendQueue=_sendQueue.then((_)=>widget.onMove('clear',true));
   }
   void _sendGuess(){final value=guess.text.trim();if(value.isNotEmpty){widget.onMove('guess',value);guess.clear();}}
 }
