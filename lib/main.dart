@@ -484,7 +484,7 @@ class GameBoard extends StatelessWidget {
   final Map<String, dynamic> state;
   final String mark;
   final bool enabled;
-  final void Function(String action, dynamic value) onMove;
+  final Future<void> Function(String action, dynamic value) onMove;
 
   const GameBoard({
     super.key,
@@ -716,7 +716,7 @@ class _BattleshipSetupState extends State<BattleshipSetup>{
 class LudoBoard extends StatelessWidget {
   final Map<String,dynamic> state;
   final bool enabled,playerOne;
-  final void Function(String,dynamic) onMove;
+  final Future<void> Function(String,dynamic) onMove;
   const LudoBoard({super.key,required this.state,required this.enabled,required this.onMove,required this.playerOne});
   static const track=<List<int>>[
     [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
@@ -795,7 +795,7 @@ class LudoBoard extends StatelessWidget {
 class DrawingBoard extends StatefulWidget {
   final Map<String, dynamic> state;
   final bool enabled;
-  final void Function(String, dynamic) onMove;
+  final Future<void> Function(String, dynamic) onMove;
   const DrawingBoard({super.key, required this.state, required this.enabled, required this.onMove});
   @override
   State<DrawingBoard> createState() => _DrawingBoardState();
@@ -804,6 +804,7 @@ class _DrawingBoardState extends State<DrawingBoard> {
   final guess = TextEditingController();
   List<Map<String,dynamic>> live = [];
   String color = 'white';
+  Future<void> _sendQueue = Future<void>.value();
   static const colors = {'white':Colors.white,'pink':pink,'purple':purple,'yellow':Colors.yellow,'blue':Colors.lightBlue,'green':Colors.lightGreen};
   @override
   void dispose(){guess.dispose();super.dispose();}
@@ -828,8 +829,8 @@ class _DrawingBoardState extends State<DrawingBoard> {
         final size=Size(box.maxWidth,box.maxHeight);
         return GestureDetector(
           onPanStart:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);}:null,
-          onPanUpdate:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[...live,{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);}:null,
-          onPanEnd:drawer&&widget.enabled?(_){if(live.isNotEmpty)widget.onMove('stroke',_trimStroke(live));setState(()=>live=[]);}:null,
+          onPanUpdate:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[...live,{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);if(live.length>=100)_flushStrokeChunk();}:null,
+          onPanEnd:drawer&&widget.enabled?(_){if(live.isNotEmpty)_queueStroke(List<Map<String,dynamic>>.from(live));setState(()=>live=[]);}:null,
           child:Container(
             color:const Color(0xFF171126),
             width:double.infinity,
@@ -846,10 +847,17 @@ class _DrawingBoardState extends State<DrawingBoard> {
       ])),
     ]);
   }
-  List<Map<String,dynamic>> _trimStroke(List<Map<String,dynamic>> points){
-    const limit=110;
-    if(points.length<=limit)return List<Map<String,dynamic>>.from(points);
-    return List<Map<String,dynamic>>.generate(limit,(i)=>points[(i*(points.length-1)/(limit-1)).round()]);
+  void _flushStrokeChunk(){
+    if(live.length<100)return;
+    final chunk=List<Map<String,dynamic>>.from(live.take(100));
+    final last=Map<String,dynamic>.from(chunk.last);
+    setState(()=>live=[last,...live.skip(100)]);
+    _queueStroke(chunk);
+  }
+  void _queueStroke(List<Map<String,dynamic>> points){
+    if(points.isEmpty)return;
+    final chunk=List<Map<String,dynamic>>.from(points);
+    _sendQueue=_sendQueue.then((_)=>widget.onMove('stroke',chunk)).catchError((_) {});
   }
   void _sendGuess(){final value=guess.text.trim();if(value.isNotEmpty){widget.onMove('guess',value);guess.clear();}}
 }
