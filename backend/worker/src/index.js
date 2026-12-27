@@ -171,7 +171,7 @@ async function submitMove(roomCode, request, env, uid) {
   if(!row) return fail("Room not found.",404);
   const players=JSON.parse(row.players);
   if(!players[uid] || row.status!=="playing") return fail("You are not an active player.",403);
-  if(row.turn!==uid && !(["Hangman","Mastermind"].includes(row.game) && JSON.parse(row.public_state).phase==="setup")) return fail("It is not your turn.",409);
+  if(row.turn!==uid && !(["Hangman","Mastermind","Battleship"].includes(row.game) && JSON.parse(row.public_state).phase==="setup")) return fail("It is not your turn.",409);
   const state=JSON.parse(row.public_state), secret=JSON.parse(row.private_state);
   const other=Object.keys(players).find(p=>p!==uid);
   let nextTurn=other, finished=false;
@@ -247,6 +247,8 @@ async function submitMove(roomCode, request, env, uid) {
         do {
           const horizontal=randomInt(2)===0, row=randomInt(8), col=randomInt(8);
           cells=Array.from({length},(_,n)=>horizontal?row*8+col+n:(row+n)*8+col);
+          if (horizontal && col + length > 8) cells = [64];
+          if (!horizontal && row + length > 8) cells = [64];
           attempts++;
         } while(cells.some(c=>c>=64 || occupied.has(c)) && attempts<200);
         cells.forEach(c=>occupied.add(c)); ships.push(...cells);
