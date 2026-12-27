@@ -25,7 +25,7 @@ No Firebase Cloud Functions or Firestore database is used by the app. Free servi
 1. Create a D1 database named `yang-rooms`.
 2. For a new database, run `backend/worker/schema.sql` in the D1 console. For the existing Yang database, run `backend/worker/migrations/0002_add_ludo_battleship_dots_boxes.sql` once to expand the allowed game types without deleting existing rooms.
 3. In `backend/worker/wrangler.toml`, replace the database ID placeholder with the database ID from Cloudflare.
-4. Deploy `backend/worker/src/index.js` as a Worker named `yang-game-api`, with a D1 binding named `DB` pointing to `yang-rooms`.
+4. Deploy `backend/worker/src/index.js` as a Worker named `yang`, with a D1 binding named `DB` pointing to `yang-rooms`.
 5. Copy the deployed Worker URL into `workerBaseUrl` in `lib/main.dart`.
 
 The Worker verifies Firebase ID tokens against Google's published Firebase signing keys. It does not trust a UID supplied by the app. Private Memory decks, Hangman words, and Mastermind codes remain server-side in D1.
