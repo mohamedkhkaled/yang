@@ -831,7 +831,11 @@ class _DrawingBoardState extends State<DrawingBoard> {
           onPanStart:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);}:null,
           onPanUpdate:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[...live,{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);}:null,
           onPanEnd:drawer&&widget.enabled?(_){if(live.isNotEmpty)widget.onMove('stroke',live);setState(()=>live=[]);}:null,
-          child:CustomPaint(size:size,painter:_DrawingPainter(strokes,live),child:Container(color:const Color(0xFF171126),width:double.infinity)),
+          child:Container(
+            color:const Color(0xFF171126),
+            width:double.infinity,
+            child:CustomPaint(size:size,painter:_DrawingPainter(strokes,live),child:const SizedBox.expand()),
+          ),
         );
       })),
       if(drawer) Padding(padding:const EdgeInsets.all(8),child:Row(children:[
