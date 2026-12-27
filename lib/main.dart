@@ -670,13 +670,16 @@ class _BattleshipSetupState extends State<BattleshipSetup>{
   List<int> preview=[];
   void tapCell(int cell){
     if(!widget.enabled||selected>=5)return;
-    final row=cell~/8,col=cell%8,len=lengths[selected];
+    final nextSelected=preview.isNotEmpty?selected+1:selected;
+    if(nextSelected>=5)return;
+    final row=cell~/8,col=cell%8,len=lengths[nextSelected];
     final cells=List<int>.generate(len,(i)=>horizontal?row*8+col+i:(row+i)*8+col);
     if((horizontal&&col+len>8)||(!horizontal&&row+len>8))return;
     final used=ships.expand((x)=>x).toSet();
+    if(preview.isNotEmpty)used.addAll(preview);
     if(cells.any(used.contains))return;
     setState((){
-      if(preview.isNotEmpty){ships.add(preview);selected++;}
+      if(preview.isNotEmpty){ships.add(preview);selected=nextSelected;}
       preview=cells;
     });
   }
