@@ -391,10 +391,10 @@ class _RoomScreenState extends State<RoomScreen> {
   Future<void> move(String action, dynamic value) async {
     try {
       await callApi('POST', '/rooms/${widget.code}/move', {'action': action, 'value': value});
-      await refresh();
+      if (action != 'stroke') await refresh();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
-      await refresh();
+      if (action != 'stroke') await refresh();
     }
   }
 
@@ -802,29 +802,49 @@ class DrawingBoard extends StatefulWidget {
 }
 class _DrawingBoardState extends State<DrawingBoard> {
   final guess = TextEditingController();
+  Timer? _clock;
   List<Map<String,dynamic>> live = [];
   String color = 'white';
   Future<void> _sendQueue = Future<void>.value();
   static const colors = {'white':Colors.white,'pink':pink,'purple':purple,'yellow':Colors.yellow,'blue':Colors.lightBlue,'green':Colors.lightGreen};
   @override
-  void dispose(){guess.dispose();super.dispose();}
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(() {}); });
+  }
+  @override
+  void dispose(){_clock?.cancel();guess.dispose();super.dispose();}
   @override
   Widget build(BuildContext context) {
     final drawer = widget.state['isDrawer'] == true;
     final phase = widget.state['phase'];
     final strokes = List<List<dynamic>>.from((widget.state['strokes'] as List? ?? []).map((s)=>List<dynamic>.from(s as List)));
+    final deadline = (widget.state['deadline'] as num?)?.toInt() ?? 0;
+    final remaining = deadline > 0 ? ((deadline - DateTime.now().millisecondsSinceEpoch) / 1000).ceil().clamp(0, 60) : 0;
+    final lastGuess = widget.state['lastGuess'] as Map?;
+    final showWrong = lastGuess != null && lastGuess['correct'] == false &&
+        DateTime.now().millisecondsSinceEpoch - ((lastGuess['at'] as num?)?.toInt() ?? 0) < 4000;
     if (phase == 'choose' && drawer) {
       final options=List<String>.from(widget.state['myOptions'] as List? ?? []);
       return Center(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[
         const Icon(Icons.lightbulb_rounded,size:60,color:Colors.yellow),
         const Text('اختار كلمة ترسمها',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
+        if ((widget.state['lastRoundResult'] ?? '').toString().isNotEmpty) Padding(padding:const EdgeInsets.only(bottom:12),child:Text(widget.state['lastRoundResult'].toString(),style:const TextStyle(color:Colors.amber,fontSize:17,fontWeight:FontWeight.bold))),
         const SizedBox(height:18),
         for(final word in options) Padding(padding:const EdgeInsets.only(bottom:10),child:SizedBox(width:double.infinity,child:FilledButton(onPressed:widget.enabled?()=>widget.onMove('choose',word):null,child:Text(word,style:const TextStyle(fontSize:19))))),
       ])));
     }
-    if (phase == 'choose') return const Center(child:Text('مستني الرسام يختار كلمة...'));
+    if (phase == 'choose') return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      if ((widget.state['lastRoundResult'] ?? '').toString().isNotEmpty) Text(widget.state['lastRoundResult'].toString(),style:const TextStyle(color:Colors.amber,fontSize:18,fontWeight:FontWeight.bold)),
+      const SizedBox(height:8),const Text('مستني الرسام يختار كلمة...')
+    ]));
     return Column(children:[
-      Padding(padding:const EdgeInsets.all(10),child:Text(drawer?'ارسم الكلمة: ${widget.state['myWord']??''}':'خمن الرسمة!',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold))),
+      Padding(padding:const EdgeInsets.all(10),child:Column(children:[
+        Text(drawer?'ارسم الكلمة: ${widget.state['myWord']??''}':'خمن الرسمة!',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
+        const SizedBox(height:5),
+        Text('الوقت المتبقي: $remaining ثانية',style:TextStyle(color:remaining<=10?Colors.orangeAccent:Colors.white70,fontWeight:FontWeight.bold)),
+        if(showWrong) const Text('إجابة غلط، حاول تاني',style:TextStyle(color:Colors.orangeAccent,fontWeight:FontWeight.bold)),
+      ])),
       Expanded(child:LayoutBuilder(builder:(context,box){
         final size=Size(box.maxWidth,box.maxHeight);
         return GestureDetector(
@@ -857,7 +877,7 @@ class _DrawingBoardState extends State<DrawingBoard> {
   void _queueStroke(List<Map<String,dynamic>> points){
     if(points.isEmpty)return;
     final chunk=List<Map<String,dynamic>>.from(points);
-    _sendQueue=_sendQueue.then((_)=>widget.onMove('stroke',chunk)).catchError((_) {});
+    _sendQueue=_sendQueue.then((_)=>widget.onMove('stroke',chunk));
   }
   void _sendGuess(){final value=guess.text.trim();if(value.isNotEmpty){widget.onMove('guess',value);guess.clear();}}
 }
