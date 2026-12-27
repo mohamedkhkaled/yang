@@ -103,7 +103,7 @@ function publicRoom(row, uid) {
     state.myReady = !!secret.fleets?.[uid];
     state.myChoice = state.myReady;
   }
-  if (row.game === "ارسم وخمّن") { state.myOptions = secret.options?.[uid] || []; state.isDrawer = state.drawer === uid; state.myWord = state.drawer === uid ? (secret.word || "") : ""; }
+  if (row.game === "ارسم وخمّن") { const secret = JSON.parse(row.private_state); state.myOptions = secret.options?.[uid] || []; state.isDrawer = state.drawer === uid; state.myWord = state.drawer === uid ? (secret.word || "") : ""; }
   if (row.game === "Ludo") {
     const other = Object.keys(players).find(p => p !== uid);
     state.myTokens = state.tokens?.[uid] || [-1,-1,-1,-1];
