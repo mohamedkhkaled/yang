@@ -390,7 +390,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Future<void> move(String action, dynamic value) async {
     try {
       await callApi('POST', '/rooms/${widget.code}/move', {'action': action, 'value': value});
-      if (action != 'stroke') await refresh();
+      await refresh();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
       if (action != 'stroke') await refresh();
@@ -785,7 +785,9 @@ class DrawingBoard extends StatefulWidget {
 class _DrawingBoardState extends State<DrawingBoard> {
   final guess = TextEditingController();
   Timer? _clock;
+  Timer? _strokeFlushTimer;
   List<Map<String,dynamic>> live = [];
+  int _sentPointCount = 0;
   String color = 'white';
   Future<void> _sendQueue = Future<void>.value();
   static const colors = {'white':Colors.white,'pink':pink,'purple':purple,'yellow':Colors.yellow,'blue':Colors.lightBlue,'green':Colors.lightGreen};
@@ -795,7 +797,7 @@ class _DrawingBoardState extends State<DrawingBoard> {
     _clock = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(() {}); });
   }
   @override
-  void dispose(){_clock?.cancel();guess.dispose();super.dispose();}
+  void dispose(){_clock?.cancel();_strokeFlushTimer?.cancel();guess.dispose();super.dispose();}
   @override
   Widget build(BuildContext context) {
     final drawer = widget.state['isDrawer'] == true;
@@ -839,9 +841,19 @@ class _DrawingBoardState extends State<DrawingBoard> {
       Expanded(child:LayoutBuilder(builder:(context,box){
         final size=Size(box.maxWidth,box.maxHeight);
         return GestureDetector(
-          onPanStart:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);}:null,
-          onPanUpdate:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[...live,{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);if(live.length>=100)_flushStrokeChunk();}:null,
-          onPanEnd:drawer&&widget.enabled?(_){if(live.isNotEmpty)_queueStroke(List<Map<String,dynamic>>.from(live));setState(()=>live=[]);}:null,
+          onPanStart:drawer&&widget.enabled?(d){
+            final p=d.localPosition;
+            _strokeFlushTimer?.cancel();
+            _sentPointCount=0;
+            setState(()=>live=[{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);
+            _strokeFlushTimer=Timer.periodic(const Duration(milliseconds:250),(_)=>_flushStrokeChunk());
+          }:null,
+          onPanUpdate:drawer&&widget.enabled?(d){
+            final p=d.localPosition;
+            setState(()=>live=[...live,{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);
+          }:null,
+          onPanEnd:drawer&&widget.enabled?(_)=>_finishStroke():null,
+          onPanCancel:drawer&&widget.enabled?_finishStroke:null,
           child:Container(
             color:const Color(0xFF171126),
             width:double.infinity,
@@ -859,11 +871,25 @@ class _DrawingBoardState extends State<DrawingBoard> {
     ]);
   }
   void _flushStrokeChunk(){
-    if(live.length<100)return;
-    final chunk=List<Map<String,dynamic>>.from(live.take(100));
-    final last=Map<String,dynamic>.from(chunk.last);
-    setState(()=>live=[last,...live.skip(100)]);
-    _queueStroke(chunk);
+    if(live.isEmpty || _sentPointCount>=live.length)return;
+    var start=_sentPointCount==0?0:_sentPointCount-1;
+    while(start<live.length){
+      final end=(start+120).clamp(0,live.length);
+      final chunk=List<Map<String,dynamic>>.from(live.sublist(start,end));
+      if(chunk.isEmpty)break;
+      _queueStroke(chunk);
+      _sentPointCount=end;
+      if(end>=live.length)break;
+      start=end-1;
+    }
+  }
+  Future<void> _finishStroke() async {
+    _strokeFlushTimer?.cancel();
+    _strokeFlushTimer=null;
+    _flushStrokeChunk();
+    await _sendQueue;
+    if(mounted)setState(()=>live=[]);
+    _sentPointCount=0;
   }
   void _queueStroke(List<Map<String,dynamic>> points){
     if(points.isEmpty)return;
