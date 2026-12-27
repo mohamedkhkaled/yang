@@ -1,4 +1,4 @@
-const GAMES = ["Memory", "XO", "Hangman", "Mastermind", "Connect 4"];
+const GAMES = ["Memory", "XO", "Hangman", "Mastermind", "Connect 4", "Ludo", "Battleship", "Dots & Boxes"];
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const FIREBASE_PROJECT = "yang-5bf53";
 let jwksCache = null;
@@ -57,6 +57,9 @@ function initial(game, uid, images) {
   let state = { winner: "" };
   if (game === "XO") state.board = Array(9).fill("");
   if (game === "Connect 4") state.board = Array(42).fill("");
+  if (game === "Ludo") state = { tokens: { [uid]: [-1,-1,-1,-1] }, dice: 0, lastRoll: 0, winner: "" };
+  if (game === "Battleship") { secret.fleets = {}; state = { phase: "setup", ready: {}, shots: {}, winner: "" }; }
+  if (game === "Dots & Boxes") state = { h: Array(20).fill(false), v: Array(20).fill(false), boxes: Array(16).fill(""), scores: {}, winner: "" };
   if (game === "Memory") {
     secret.deck = shuffle(Array.from({length:images.length}, (_,i)=>[i,i]).flat());
     state = { imageUrls:images, open:[], matched:[], revealed:{}, scores:{[uid]:0}, winner:"", mismatchAt:0 };
@@ -90,6 +93,11 @@ function publicRoom(row, uid) {
   if (!players[uid]) throw new Error("You are not a member of this room.");
   if (row.game === "Memory" && state.mismatchAt && Date.now() - state.mismatchAt >= 1100) {
     state.open = []; state.revealed = {}; state.mismatchAt = 0;
+  }
+  if (row.game === "Battleship") {
+    const secret = JSON.parse(row.private_state);
+    state.myShots = state.shots?.[uid] || [];
+    state.myReady = !!secret.fleets?.[uid];
   }
   if (row.game === "Hangman" || row.game === "Mastermind") {
     const secret = JSON.parse(row.private_state);
@@ -200,6 +208,66 @@ async function submitMove(roomCode, request, env, uid) {
       }
       finished=!!state.winner;
     }
+  } else if(row.game==="Ludo") {
+    state.tokens[uid] ||= [-1,-1,-1,-1];
+    if (action === "roll") {
+      if (state.dice !== 0) reject("Move a token before rolling again.");
+      state.dice = randomInt(6) + 1; state.lastRoll = state.dice; nextTurn = uid;
+    } else if (action === "token") {
+      const i=value;
+      if(state.dice<1 || !Number.isInteger(i) || i<0 || i>3) reject("Roll the dice first.");
+      const positions=state.tokens[uid];
+      if(positions[i]===-1 && state.dice!==6) reject("You need a six to bring a token out.");
+      if(positions[i]>=57) reject("That token has finished.");
+      const next=positions[i]===-1?0:positions[i]+state.dice;
+      if(next>57) reject("You need an exact roll to finish.");
+      positions[i]=next; state.dice=0;
+      state.winner=positions.every(p=>p===57)?players[uid]:""; finished=!!state.winner;
+      nextTurn=finished || state.lastRoll!==6 ? other : uid;
+    } else reject("Invalid Ludo move.");
+  } else if(row.game==="Battleship") {
+    secret.fleets ||= {};
+    if(state.winner) reject("Game finished.");
+    if(state.phase==="setup") {
+      if(action!=="fleet" || secret.fleets[uid]) reject("Fleet already placed.");
+      const occupied=new Set(), ships=[];
+      for(const length of [4,3,2,2]) {
+        let cells, attempts=0;
+        do {
+          const horizontal=randomInt(2)===0, row=randomInt(8), col=randomInt(8);
+          cells=Array.from({length},(_,n)=>horizontal?row*8+col+n:(row+n)*8+col);
+          attempts++;
+        } while(cells.some(c=>c>=64 || occupied.has(c)) && attempts<200);
+        cells.forEach(c=>occupied.add(c)); ships.push(...cells);
+      }
+      secret.fleets[uid]=ships; state.ready[uid]=true;
+      if(secret.fleets[other]) {state.phase="battle";nextTurn=Object.keys(players).find(p=>players[p]==="Player 1");}
+      else nextTurn=uid;
+    } else {
+      if(action!=="shot" || !Number.isInteger(value) || value<0 || value>=64) reject("Invalid target.");
+      const shots=state.shots[uid] ||= [];
+      if(shots.some(x=>x.i===value)) reject("You already fired there.");
+      const hit=secret.fleets[other].includes(value); shots.push({i:value,hit});
+      if(secret.fleets[other].every(cell=>shots.some(x=>x.i===cell && x.hit))) state.winner=players[uid];
+      finished=!!state.winner; nextTurn=finished?uid:other;
+    }
+  } else if(row.game==="Dots & Boxes") {
+    if(state.winner) reject("Game finished.");
+    if(action!=="edge" || !Number.isInteger(value) || value<0 || value>=40) reject("Invalid line.");
+    const horizontal=value<20, index=horizontal?value:value-20, edges=horizontal?state.h:state.v;
+    if(edges[index]) reject("That line is already drawn.");
+    edges[index]=true; let completed=0;
+    for(let r=0;r<4;r++) for(let c=0;c<4;c++) {
+      const b=r*4+c; if(state.boxes[b]) continue;
+      const top=r*5+c, bottom=(r+1)*5+c, left=20+r*4+c, right=20+r*4+c+1;
+      if(state.h[top]&&state.h[bottom]&&state.v[left]&&state.v[right]) {state.boxes[b]=players[uid];completed++;}
+    }
+    if(completed) state.scores[uid]=(state.scores[uid]||0)+completed;
+    if(state.boxes.every(Boolean)) {
+      const a=state.scores[uid]||0,b=state.scores[other]||0;
+      state.winner=a===b?"Draw":a>b?players[uid]:players[other];
+    }
+    finished=!!state.winner; nextTurn=completed?uid:other;
   } else if(row.game==="Memory") {
     const card=value, deck=secret.deck;
     if(action!=="flip"||!Number.isInteger(card)||card<0||card>=deck.length||state.winner) reject("Invalid card.");
