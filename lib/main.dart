@@ -834,6 +834,15 @@ class _DrawingBoardState extends State<DrawingBoard> {
     final lastGuess = widget.state['lastGuess'] as Map?;
     final showWrong = lastGuess != null && lastGuess['correct'] == false &&
         DateTime.now().millisecondsSinceEpoch - ((lastGuess['at'] as num?)?.toInt() ?? 0) < 4000;
+    if (phase == 'finished') {
+      return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        const Icon(Icons.emoji_events_rounded,size:72,color:Colors.amber),
+        const SizedBox(height:12),
+        const Text('انتهت اللعبة!',style:TextStyle(fontSize:28,fontWeight:FontWeight.bold)),
+        const SizedBox(height:8),
+        const Text('أول لاعب وصل إلى ٥ نقاط هو الفائز',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70,fontSize:17)),
+      ]));
+    }
     if (phase == 'choose' && drawer) {
       final options=List<String>.from(widget.state['myOptions'] as List? ?? []);
       return Center(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[
