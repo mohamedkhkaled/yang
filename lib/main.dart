@@ -10,7 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 const bg = Color(0xFF100B20), panel = Color(0xFF211536), pink = Color(0xFFFF65B8), purple = Color(0xFFB58AFF);
-const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4'];
+const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4', 'Ludo', 'Battleship', 'Dots & Boxes'];
 
 // Replace these with the Cloudinary cloud name and unsigned upload preset.
 const cloudinaryCloudName = 'wqwqo4ro';
@@ -281,8 +281,11 @@ const gameColors = <List<Color>>[
   [Color(0xFF148A82), Color(0xFF164B64)],
   [Color(0xFFB45A34), Color(0xFF77345F)],
   [Color(0xFF277ABF), Color(0xFF333D8A)],
+  [Color(0xFF2E9B76), Color(0xFF185B57)],
+  [Color(0xFF2878A8), Color(0xFF243D72)],
+  [Color(0xFFB27643), Color(0xFF75417D)],
 ];
-const gameIcons = [Icons.style_rounded, Icons.close_rounded, Icons.text_fields_rounded, Icons.palette_rounded, Icons.grid_view_rounded];
+const gameIcons = [Icons.style_rounded, Icons.close_rounded, Icons.text_fields_rounded, Icons.palette_rounded, Icons.grid_view_rounded, Icons.casino_rounded, Icons.directions_boat_rounded, Icons.grid_on_rounded];
 
 class GameTile extends StatefulWidget {
   final String game;
@@ -571,6 +574,63 @@ class GameBoard extends StatelessWidget {
         },
       );
     }
+    if (game == 'Ludo') {
+      final mine = List<int>.from(state['myTokens'] as List? ?? [-1,-1,-1,-1]);
+      final theirs = List<int>.from(state['opponentTokens'] as List? ?? [-1,-1,-1,-1]);
+      final dice = state['dice'] as int? ?? 0;
+      return ListView(padding: const EdgeInsets.all(18), children: [
+        const Text('LUDO', textAlign: TextAlign.center, style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: pink)),
+        const SizedBox(height: 12),
+        Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF182B35), borderRadius: BorderRadius.circular(22)), child: Column(children: [
+          const Text('Opponent tokens', style: TextStyle(color: purple, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 12, children: [for (int i=0;i<4;i++) _ludoToken(theirs[i], purple)]),
+          const SizedBox(height: 24),
+          Container(width: 76,height: 76,alignment: Alignment.center,decoration: BoxDecoration(color: Colors.white,borderRadius: BorderRadius.circular(18)), child: Text(dice==0?'🎲':'$dice',style: const TextStyle(color: bg,fontSize: 34,fontWeight: FontWeight.w900))),
+          const SizedBox(height: 12),
+          FilledButton.icon(onPressed: enabled && dice==0 ? () => onMove('roll', true) : null, icon: const Icon(Icons.casino), label: const Text('Roll dice')),
+          const SizedBox(height: 20),
+          const Text('Your tokens', style: TextStyle(color: pink, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 12, children: [for (int i=0;i<4;i++) InkWell(onTap: enabled && dice>0 && mine[i]<57 ? () => onMove('token',i) : null, child: _ludoToken(mine[i], pink, selected: enabled && dice>0 && mine[i]<57))]),
+          const SizedBox(height: 14),
+          const Text('Tap one of your tokens after rolling. You need a 6 to leave home.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+        ])),
+      ]);
+    }
+    if (game == 'Battleship') {
+      if (state['phase'] == 'setup') return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.directions_boat_rounded, size: 72, color: purple), const SizedBox(height: 16),
+        const Text('Prepare your fleet', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+        const Text('Four ships will be hidden automatically. Your opponent cannot see their positions.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+        const SizedBox(height: 20), FilledButton(onPressed: enabled ? () => onMove('fleet', true) : null, child: const Text('Place my fleet')),
+      ])));
+      final shots = List<Map<String,dynamic>>.from((state['myShots'] as List? ?? []).map((e)=>Map<String,dynamic>.from(e as Map)));
+      return Column(children: [
+        const Padding(padding: EdgeInsets.all(12), child: Text('Find all enemy ships', style: TextStyle(fontSize: 20,fontWeight: FontWeight.bold))),
+        Expanded(child: GridView.builder(padding: const EdgeInsets.all(12),itemCount:64,gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:8,crossAxisSpacing:4,mainAxisSpacing:4),itemBuilder: (_,i) {
+          final shot=shots.where((x)=>x['i']==i).firstOrNull;
+          return InkWell(onTap: enabled && shot==null ? ()=>onMove('shot',i) : null, child: Container(decoration: BoxDecoration(color: shot==null?const Color(0xFF244B70):shot['hit']==true?pink:const Color(0xFF52677A),borderRadius: BorderRadius.circular(7),border: Border.all(color:Colors.white24)),child: Center(child: Icon(shot==null?Icons.water_drop_rounded:shot['hit']==true?Icons.close_rounded:Icons.circle_outlined,color:Colors.white,size:18))));
+        })), const Padding(padding: EdgeInsets.only(bottom:12), child: Text('Pink = hit  •  Grey = miss', style: TextStyle(color:Colors.white70))),
+      ]);
+    }
+    if (game == 'Dots & Boxes') {
+      final h=List<bool>.from(state['h'] as List), v=List<bool>.from(state['v'] as List);
+      final boxes=List<String>.from(state['boxes'] as List);
+      final scores=Map<String,dynamic>.from(state['scores'] as Map? ?? {});
+      final you=mark=='X'?'Player 1':'Player 2', opponent=mark=='X'?'Player 2':'Player 1';
+      return Column(children: [
+        Padding(padding: const EdgeInsets.all(12),child: Text('You ${scores[you]??0}  •  Opponent ${scores[opponent]??0}',style: const TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
+        Expanded(child: Center(child: AspectRatio(aspectRatio:1,child: GridView.builder(physics: const NeverScrollableScrollPhysics(),padding: const EdgeInsets.all(8),itemCount:81,gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:9),itemBuilder:(_,i) {
+          final r=i~/9,c=i%9;
+          if(r.isEven && c.isEven) return const Center(child: CircleAvatar(radius:5,backgroundColor:Colors.white));
+          if(r.isEven && c.isOdd) {final edge=(r~/2)*5+c~/2;return InkWell(onTap:enabled&&!h[edge]?()=>onMove('edge',edge):null,child: Center(child: Container(height:5,margin:const EdgeInsets.symmetric(horizontal:1),decoration:BoxDecoration(color:h[edge]?pink:Colors.white24,borderRadius:BorderRadius.circular(5)))));}
+          if(r.isOdd && c.isEven) {final edge=20+(r~/2)*4+c~/2;return InkWell(onTap:enabled&&!v[edge-20]?()=>onMove('edge',edge):null,child: Center(child: Container(width:5,margin:const EdgeInsets.symmetric(vertical:1),decoration:BoxDecoration(color:v[edge-20]?purple:Colors.white24,borderRadius:BorderRadius.circular(5)))));}
+          final owner=boxes[(r~/2)*4+c~/2];
+          return Container(margin:const EdgeInsets.all(2),decoration:BoxDecoration(color:owner=='Player 1'?pink.withOpacity(.55):owner=='Player 2'?purple.withOpacity(.55):Colors.transparent,borderRadius:BorderRadius.circular(5)));
+        })))),
+      ]);
+    }
     if (game == 'Hangman') {
       if (state['phase'] == 'setup') {
         return SecretWordBoard(enabled: enabled, onSubmit: (word) => onMove('secret', word));
@@ -728,6 +788,8 @@ class _SecretWordBoardState extends State<SecretWordBoard> {
     ],
   );
 }
+
+Widget _ludoToken(int position, Color color, {bool selected=false}) => Container(width:46,height:46,alignment:Alignment.center,decoration:BoxDecoration(color:position<0?color.withOpacity(.18):color,borderRadius:BorderRadius.circular(14),border:Border.all(color:selected?Colors.white:color,width:selected?3:1.5)),child:Text(position<0?'🏠':position>=57?'★':'${position+1}',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:position>=57?22:16)));
 
 class GameIllustration extends StatelessWidget {
   final String game;
