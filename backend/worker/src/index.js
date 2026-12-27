@@ -61,7 +61,7 @@ function initial(game, uid, images) {
   if (game === "Connect 4") state.board = Array(42).fill("");
   if (game === "Ludo") state = { tokens: { [uid]: [-1,-1,-1,-1] }, dice: 0, lastRoll: 0, winner: "" };
   if (game === "Battleship") { secret.fleets = {}; state = { phase: "setup", ready: {}, shots: {}, winner: "" }; }
-  if (game === "Dots & Boxes") state = { h: Array(20).fill(false), v: Array(20).fill(false), boxes: Array(16).fill(""), scores: {}, winner: "" };
+  if (game === "Dots & Boxes") state = { h: Array(72).fill(false), v: Array(72).fill(false), boxes: Array(64).fill(""), scores: {}, winner: "" };
   if (game === "ارسم وخمّن") { state = { phase:"choose", drawer:uid, strokes:[], scores:{}, round:1, winner:"" }; secret.options = { [uid]: pickDrawingWords() }; }
   if (game === "Memory") {
     secret.deck = shuffle(Array.from({length:images.length}, (_,i)=>[i,i]).flat());
@@ -265,19 +265,20 @@ async function submitMove(roomCode, request, env, uid) {
     }
   } else if(row.game==="Dots & Boxes") {
     if(state.winner) reject("Game finished.");
-    if(action!=="edge" || !Number.isInteger(value) || value<0 || value>=40) reject("Invalid line.");
-    const horizontal=value<20, index=horizontal?value:value-20, edges=horizontal?state.h:state.v;
+    if(!Array.isArray(state.h) || state.h.length!==72 || !Array.isArray(state.v) || state.v.length!==72 || !Array.isArray(state.boxes) || state.boxes.length!==64) reject("Invalid board state.");
+    if(action!=="edge" || !Number.isInteger(value) || value<0 || value>=144) reject("Invalid line.");
+    const horizontal=value<72, index=horizontal?value:value-72, edges=horizontal?state.h:state.v;
     if(edges[index]) reject("That line is already drawn.");
     edges[index]=true; let completed=0;
-    for(let r=0;r<4;r++) for(let c=0;c<4;c++) {
-      const b=r*4+c; if(state.boxes[b]) continue;
-      const top=r*5+c, bottom=(r+1)*5+c, left=20+r*5+c, right=20+r*5+c+1;
+    for(let r=0;r<8;r++) for(let c=0;c<8;c++) {
+      const b=r*8+c; if(state.boxes[b]) continue;
+      const top=r*9+c, bottom=(r+1)*9+c, left=72+r*8+c, right=72+r*8+c+1;
       if(state.h[top]&&state.h[bottom]&&state.v[left]&&state.v[right]) {state.boxes[b]=players[uid];completed++;}
     }
     if(completed) state.scores[players[uid]]=(state.scores[players[uid]]||0)+completed;
     if(state.boxes.every(Boolean)) {
-      const a=state.scores[players[uid]]||0,b=state.scores[players[other]]||0;
-      state.winner=a===b?"Draw":a>b?players[uid]:players[other];
+      const a=state.scores["Player 1"]||0,b=state.scores["Player 2"]||0;
+      state.winner=a===b?"Draw":a>b?"Player 1":"Player 2";
     }
     finished=!!state.winner; nextTurn=completed?uid:other;
   } else if(row.game==="ارسم وخمّن") {
