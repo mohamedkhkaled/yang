@@ -70,7 +70,7 @@ String playerName = '';
 double volume = 0.35;
 int trackIndex = 0;
 bool muted = false;
-final playlist = <String>["music/Hamza Namira - El Kessa Welly Kan _ حمزة نمرة - القصة واللي كان(MP3_160K).mp3","music/Lady Gaga - Always Remember Us This Way (Lyrics)(MP3_160K).mp3","music/Mazyn x Kasha - 3ayzani A2ool Eh _ _ مازن و كاشا - عايزاني أقول إيه ؟ (Official Audio)(MP3_160K).mp3","music/Stephen Sanchez_ Em Beihold - Until I Found You (Lyric Video)(MP3_160K).mp3","music/TUL8TE - Ha_ak Alaya  I تووليت - حقك عليا(MP3_160K).mp3","music/TUL8TE - Wala Ash Wala Kan I تووليت  - ولا عاش ولا كان(MP3_160K).mp3"];
+final playlist = <String>["music/song_01.mp3","music/song_02.mp3","music/song_03.mp3","music/song_04.mp3","music/song_05.mp3","music/song_06.mp3"];
 const trackTitles = <String>['القصة واللي كان','Always Remember Us This Way','عايزاني أقول إيه','Until I Found You','حقك عليا','ولا عاش ولا كان'];
 Future<void> playTrack(int index) async {
   trackIndex = index % playlist.length;
