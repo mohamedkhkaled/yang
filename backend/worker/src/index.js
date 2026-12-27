@@ -105,6 +105,11 @@ function publicRoom(row, uid) {
     state.myTokens = state.tokens?.[uid] || [-1,-1,-1,-1];
     state.opponentTokens = state.tokens?.[other] || [-1,-1,-1,-1];
   }
+  if (row.game === "Ludo") {
+    const other = Object.keys(players).find(p => p !== uid);
+    state.myTokens = state.tokens?.[uid] || [-1,-1,-1,-1];
+    state.opponentTokens = state.tokens?.[other] || [-1,-1,-1,-1];
+  }
   if (row.game === "Hangman" || row.game === "Mastermind") {
     const secret = JSON.parse(row.private_state);
     const other = Object.keys(players).find(p => p !== uid);
