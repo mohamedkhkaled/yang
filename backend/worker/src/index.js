@@ -208,6 +208,7 @@ async function submitMove(roomCode, request, env, uid) {
         guesses.push({value,hit:target.includes(value)});
         const letters = guesses.map(g=>g.value);
         if ([...target].every(c=>letters.includes(c))) state.winner = players[uid];
+        else if (guesses.filter(g=>!g.hit).length >= 6) state.winner = players[other];
       } else {
         if (action !== "guess" || typeof value !== "string" || !/^[0-5]{4}$/.test(value)) reject("Invalid colors.");
         let exact=0,misplaced=0; const remaining=Array(6).fill(0);
