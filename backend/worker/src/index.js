@@ -150,9 +150,8 @@ async function createRoom(request, env, uid) {
 async function joinRoom(roomCode, env, uid, request) {
   const body = await request.json().catch(() => ({}));
   if (!/^[A-HJ-NP-Z2-9]{6}$/.test(roomCode)) return fail("Invalid room code.");
-  let row=await roomFor(env.DB,roomCode);
+  const row=await roomFor(env.DB,roomCode);
   if(!row) return fail("Room not found.",404);
-  row=await expireDrawingRound(row,env) || row;
   const players=JSON.parse(row.players);
   if(players[uid]) return json({code:roomCode});
   if(row.status!=="waiting" || Object.keys(players).length!==1) return fail("Room is full or already started.",409);
@@ -189,8 +188,9 @@ async function expireDrawingRound(row, env) {
 }
 async function submitMove(roomCode, request, env, uid) {
   const body=await request.json(), action=body.action, value=body.value;
-  const row=await roomFor(env.DB,roomCode);
+  let row=await roomFor(env.DB,roomCode);
   if(!row) return fail("Room not found.",404);
+  row=await expireDrawingRound(row,env) || row;
   const players=JSON.parse(row.players);
   if(!players[uid] || row.status!=="playing") return fail("You are not an active player.",403);
   if(row.turn!==uid && !(["Hangman","Mastermind","Battleship"].includes(row.game) && JSON.parse(row.public_state).phase==="setup") && !(row.game==="ارسم وخمّن" && JSON.parse(row.public_state).phase==="draw" && JSON.parse(row.public_state).drawer!==uid)) return fail("It is not your turn.",409);
