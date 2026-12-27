@@ -602,8 +602,18 @@ class GameBoard extends StatelessWidget {
         Expanded(child: Center(child: AspectRatio(aspectRatio:1,child: GridView.builder(physics: const NeverScrollableScrollPhysics(),padding: const EdgeInsets.all(5),itemCount:289,gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:17),itemBuilder:(_,i) {
           final r=i~/17,c=i%17;
           if(r.isEven && c.isEven) return const Center(child: CircleAvatar(radius:2.4,backgroundColor:Colors.white));
-          if(r.isEven && c.isOdd) {final edge=(r~/2)*8+c~/2;return InkWell(onTap:enabled&&!h[edge]?()=>onMove('edge',edge):null,child: Center(child: Container(height:3,margin:const EdgeInsets.symmetric(horizontal:0.5),decoration:BoxDecoration(color:h[edge]?pink:Colors.white24,borderRadius:BorderRadius.circular(3)))));}
-          if(r.isOdd && c.isEven) {final edge=72+(r~/2)*9+c~/2;return InkWell(onTap:enabled&&!v[edge-72]?()=>onMove('edge',edge):null,child: Center(child: Container(width:3,margin:const EdgeInsets.symmetric(vertical:0.5),decoration:BoxDecoration(color:v[edge-72]?purple:Colors.white24,borderRadius:BorderRadius.circular(3)))));}
+          if(r.isEven && c.isOdd) {
+            final edge=(r~/2)*8+c~/2;
+            return InkWell(onTap:enabled&&!h[edge]?()=>onMove('edge',edge):null,
+              child:SizedBox.expand(child:Center(child:Container(height:5,margin:const EdgeInsets.symmetric(horizontal:0.5),
+                decoration:BoxDecoration(color:h[edge]?pink:Colors.white24,borderRadius:BorderRadius.circular(4))))));
+          }
+          if(r.isOdd && c.isEven) {
+            final edge=72+(r~/2)*9+c~/2, local=edge-72;
+            return InkWell(onTap:enabled&&!v[local]?()=>onMove('edge',edge):null,
+              child:SizedBox.expand(child:Center(child:Container(width:5,margin:const EdgeInsets.symmetric(vertical:0.5),
+                decoration:BoxDecoration(color:v[local]?purple:Colors.white24,borderRadius:BorderRadius.circular(4))))));
+          }
           final owner=boxes[(r~/2)*8+c~/2];
           return Container(margin:const EdgeInsets.all(0.8),decoration:BoxDecoration(color:owner=='Player 1'?pink.withOpacity(.55):owner=='Player 2'?purple.withOpacity(.55):Colors.transparent,borderRadius:BorderRadius.circular(2)));
         })))),
