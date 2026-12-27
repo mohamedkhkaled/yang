@@ -150,8 +150,9 @@ async function createRoom(request, env, uid) {
 async function joinRoom(roomCode, env, uid, request) {
   const body = await request.json().catch(() => ({}));
   if (!/^[A-HJ-NP-Z2-9]{6}$/.test(roomCode)) return fail("Invalid room code.");
-  const row=await roomFor(env.DB,roomCode);
+  let row=await roomFor(env.DB,roomCode);
   if(!row) return fail("Room not found.",404);
+  row=await expireDrawingRound(row,env) || row;
   const players=JSON.parse(row.players);
   if(players[uid]) return json({code:roomCode});
   if(row.status!=="waiting" || Object.keys(players).length!==1) return fail("Room is full or already started.",409);
@@ -163,6 +164,28 @@ async function joinRoom(roomCode, env, uid, request) {
     .bind(JSON.stringify(players),JSON.stringify(state),Date.now(),roomCode,row.version).run();
   if(!result.meta.changes) return fail("Room changed. Please try again.",409);
   return json({code:roomCode});
+}
+async function expireDrawingRound(row, env) {
+  if (row.game !== "ارسم وخمّن") return row;
+  const state = JSON.parse(row.public_state);
+  const deadline = Number(state.deadline || 0);
+  if (state.phase !== "draw" || !deadline || Date.now() < deadline) return row;
+  const players = JSON.parse(row.players);
+  const nextDrawer = Object.keys(players).find(id => id !== state.drawer);
+  if (!nextDrawer) return row;
+  const secret = JSON.parse(row.private_state);
+  state.phase = "choose";
+  state.drawer = nextDrawer;
+  state.round = (state.round || 1) + 1;
+  state.lastRoundResult = "انتهى الوقت";
+  state.lastGuess = null;
+  state.deadline = 0;
+  state.strokes = [];
+  secret.word = "";
+  secret.options = { [nextDrawer]: pickDrawingWords() };
+  const result = await env.DB.prepare("UPDATE rooms SET public_state=?,private_state=?,turn=?,updated_at=?,version=version+1 WHERE code=? AND version=?")
+    .bind(JSON.stringify(state), JSON.stringify(secret), nextDrawer, Date.now(), row.code, row.version).run();
+  return result.meta.changes ? await roomFor(env.DB, row.code) : await roomFor(env.DB, row.code);
 }
 async function submitMove(roomCode, request, env, uid) {
   const body=await request.json(), action=body.action, value=body.value;
@@ -289,7 +312,7 @@ async function submitMove(roomCode, request, env, uid) {
     if(state.winner) reject("Game finished.");
     if(action==="choose") {
       if(state.phase!=="choose" || state.drawer!==uid || !secret.options?.[uid]?.includes(value)) reject("Invalid word choice.");
-      secret.word=value; state.phase="draw"; state.strokes=[]; nextTurn=uid;
+      secret.word=value; state.phase="draw"; state.strokes=[]; state.deadline=Date.now()+60000; state.lastGuess=null; state.lastRoundResult=""; nextTurn=uid;
     } else if(action==="stroke") {
       if(state.phase!=="draw" || state.drawer!==uid || !Array.isArray(value) || value.length>120) reject("Drawing is not available.");
       const points=value.map(p=>({x:Math.max(0,Math.min(1,Number(p.x))),y:Math.max(0,Math.min(1,Number(p.y))),c:["pink","purple","white","yellow","blue","green"].includes(p.c)?p.c:"white",w:Math.max(2,Math.min(14,Number(p.w)||4))}));
@@ -305,10 +328,10 @@ async function submitMove(roomCode, request, env, uid) {
       const norm=x=>x.toLowerCase().replace(/[ًٌٍَُِّْـٰ]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[^ء-ي]/g,"");
       if(norm(value) && norm(value)===norm(secret.word||"")) {
         state.scores[uid]=(state.scores[uid]||0)+1;
-        state.lastRoundWinner=players[uid]; state.phase="choose"; state.drawer=uid; state.round++;
-        secret.word=""; secret.options={[uid]:pickDrawingWords()};
+        state.lastRoundWinner=players[uid]; state.lastRoundResult="إجابة صحيحة!"; state.phase="choose"; state.drawer=uid; state.round++;
+        state.deadline=0; state.lastGuess=null; secret.word=""; secret.options={[uid]:pickDrawingWords()};
         state.strokes=[]; nextTurn=uid;
-      } else nextTurn=state.drawer;
+      } else { state.lastGuess={player:uid,correct:false,at:Date.now()}; nextTurn=state.drawer; }
     } else reject("Invalid drawing action.");
   } else if(row.game==="Memory") {
     const card=value, deck=secret.deck;
@@ -349,8 +372,9 @@ async function handle(request, env) {
     if(request.method==="POST"&&path==="/rooms") return await createRoom(request,env,uid);
     let match=path.match(/^\/rooms\/([A-HJ-NP-Z2-9]{6})$/);
     if(request.method==="GET"&&match) {
-      const row=await roomFor(env.DB,match[1]);
+      let row=await roomFor(env.DB,match[1]);
       if(!row) return fail("Room not found.",404);
+      row=await expireDrawingRound(row,env) || row;
       try { return json({room:publicRoom(row,uid)}); } catch(e) { return fail(e.message,403); }
     }
     match=path.match(/^\/rooms\/([A-HJ-NP-Z2-9]{6})\/join$/);
