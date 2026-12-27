@@ -37,3 +37,6 @@ The app uses the unsigned upload preset configured in `lib/main.dart`. Memory im
 ## Build
 
 After the Worker URL is configured and Firebase's Android configuration is present, run **Build Yang App** from GitHub Actions. Download the `Yang-APK` artifact from the completed workflow run.
+
+
+The Arabic **ارسم وخمّن** game uses a built-in Arabic word bank; existing D1 databases must also run `backend/worker/migrations/0003_add_arabic_draw_guess.sql` before deploying the updated Worker.
