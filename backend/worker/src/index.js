@@ -105,11 +105,6 @@ function publicRoom(row, uid) {
     state.myTokens = state.tokens?.[uid] || [-1,-1,-1,-1];
     state.opponentTokens = state.tokens?.[other] || [-1,-1,-1,-1];
   }
-  if (row.game === "Ludo") {
-    const other = Object.keys(players).find(p => p !== uid);
-    state.myTokens = state.tokens?.[uid] || [-1,-1,-1,-1];
-    state.opponentTokens = state.tokens?.[other] || [-1,-1,-1,-1];
-  }
   if (row.game === "Hangman" || row.game === "Mastermind") {
     const secret = JSON.parse(row.private_state);
     const other = Object.keys(players).find(p => p !== uid);
@@ -275,9 +270,9 @@ async function submitMove(roomCode, request, env, uid) {
       const top=r*5+c, bottom=(r+1)*5+c, left=20+r*4+c, right=20+r*4+c+1;
       if(state.h[top]&&state.h[bottom]&&state.v[left]&&state.v[right]) {state.boxes[b]=players[uid];completed++;}
     }
-    if(completed) state.scores[uid]=(state.scores[uid]||0)+completed;
+    if(completed) state.scores[players[uid]]=(state.scores[players[uid]]||0)+completed;
     if(state.boxes.every(Boolean)) {
-      const a=state.scores[uid]||0,b=state.scores[other]||0;
+      const a=state.scores[players[uid]]||0,b=state.scores[players[other]]||0;
       state.winner=a===b?"Draw":a>b?players[uid]:players[other];
     }
     finished=!!state.winner; nextTurn=completed?uid:other;
