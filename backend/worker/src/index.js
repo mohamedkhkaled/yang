@@ -300,7 +300,7 @@ async function submitMove(roomCode, request, env, uid) {
       const points=value.map(p=>({x:Math.max(0,Math.min(1,Number(p.x))),y:Math.max(0,Math.min(1,Number(p.y))),c:["pink","purple","white","yellow","blue","green"].includes(p.c)?p.c:"white",w:Math.max(2,Math.min(14,Number(p.w)||4))}));
       if(points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))) reject("Invalid drawing.");
       if(points.length) state.strokes.push(points);
-      if(state.strokes.length>160) state.strokes=state.strokes.slice(-160);
+      if(state.strokes.length>1000) state.strokes=state.strokes.slice(-1000);
       nextTurn=uid;
     } else if(action==="clear") {
       if(state.phase!=="draw" || state.drawer!==uid) reject("Only the drawer can clear.");
