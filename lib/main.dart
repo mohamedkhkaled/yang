@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -577,37 +578,12 @@ class GameBoard extends StatelessWidget {
         },
       );
     }
-    if (game == 'Ludo') {
-      final mine = List<int>.from(state['myTokens'] as List? ?? [-1,-1,-1,-1]);
-      final theirs = List<int>.from(state['opponentTokens'] as List? ?? [-1,-1,-1,-1]);
-      final dice = state['dice'] as int? ?? 0;
-      return ListView(padding: const EdgeInsets.all(18), children: [
-        const Text('LUDO', textAlign: TextAlign.center, style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: pink)),
-        const SizedBox(height: 12),
-        Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF182B35), borderRadius: BorderRadius.circular(22)), child: Column(children: [
-          const Text('Opponent tokens', style: TextStyle(color: purple, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 12, children: [for (int i=0;i<4;i++) _ludoToken(theirs[i], purple)]),
-          const SizedBox(height: 24),
-          Container(width: 76,height: 76,alignment: Alignment.center,decoration: BoxDecoration(color: Colors.white,borderRadius: BorderRadius.circular(18)), child: Text(dice==0?'🎲':'$dice',style: const TextStyle(color: bg,fontSize: 34,fontWeight: FontWeight.w900))),
-          const SizedBox(height: 12),
-          FilledButton.icon(onPressed: enabled && dice==0 ? () => onMove('roll', true) : null, icon: const Icon(Icons.casino), label: const Text('Roll dice')),
-          const SizedBox(height: 20),
-          const Text('Your tokens', style: TextStyle(color: pink, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 12, children: [for (int i=0;i<4;i++) InkWell(onTap: enabled && dice>0 && mine[i]<57 ? () => onMove('token',i) : null, child: _ludoToken(mine[i], pink, selected: enabled && dice>0 && mine[i]<57))]),
-          const SizedBox(height: 14),
-          const Text('Tap one of your tokens after rolling. You need a 6 to leave home.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
-        ])),
-      ]);
-    }
+    if (game == 'Ludo') return LudoBoard(state: state, enabled: enabled, onMove: onMove, playerOne: mark == 'X');
     if (game == 'Battleship') {
-      if (state['phase'] == 'setup') return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.directions_boat_rounded, size: 72, color: purple), const SizedBox(height: 16),
-        const Text('Prepare your fleet', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-        const Text('Four ships will be hidden automatically. Your opponent cannot see their positions.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
-        const SizedBox(height: 20), FilledButton(onPressed: enabled ? () => onMove('fleet', true) : null, child: const Text('Place my fleet')),
-      ])));
+      if (state['phase'] == 'setup') {
+        if (state['myReady'] == true) return const Center(child: Text('تم تأكيد أسطولك، في انتظار اللاعب الآخر...', textAlign: TextAlign.center));
+        return BattleshipSetup(enabled: enabled, onConfirm: (ships) => onMove('fleet', ships));
+      }
       final shots = List<Map<String,dynamic>>.from((state['myShots'] as List? ?? []).map((e)=>Map<String,dynamic>.from(e as Map)));
       return Column(children: [
         const Padding(padding: EdgeInsets.all(12), child: Text('Find all enemy ships', style: TextStyle(fontSize: 20,fontWeight: FontWeight.bold))),
@@ -678,6 +654,111 @@ class GameBoard extends StatelessWidget {
   }
 }
 
+
+
+class BattleshipSetup extends StatefulWidget {
+  final bool enabled;
+  final ValueChanged<List<List<int>>> onConfirm;
+  const BattleshipSetup({super.key,required this.enabled,required this.onConfirm});
+  @override State<BattleshipSetup> createState()=>_BattleshipSetupState();
+}
+class _BattleshipSetupState extends State<BattleshipSetup>{
+  final lengths=[5,4,3,2,2];
+  final ships=<List<int>>[];
+  int selected=0;
+  bool horizontal=true;
+  List<int> preview=[];
+  void tapCell(int cell){
+    if(!widget.enabled||selected>=5)return;
+    final row=cell~/8,col=cell%8,len=lengths[selected];
+    final cells=List<int>.generate(len,(i)=>horizontal?row*8+col+i:(row+i)*8+col);
+    if((horizontal&&col+len>8)||(!horizontal&&row+len>8))return;
+    final used=ships.expand((x)=>x).toSet();
+    if(cells.any(used.contains))return;
+    setState((){
+      if(preview.isNotEmpty){ships.add(preview);selected++;}
+      preview=cells;
+    });
+  }
+  void reset(){setState((){ships.clear();preview=[];selected=0;});}
+  @override Widget build(BuildContext context){
+    final used=ships.expand((x)=>x).toSet(),current=preview.toSet();
+    final ready=selected==4&&preview.isNotEmpty;
+    return Column(children:[
+      const SizedBox(height:8),
+      const Text('وزّع سفنك بنفسك',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
+      Text(selected<5?'السفينة رقم ${selected+1} • الطول ${lengths[selected]}':'الأسطول جاهز',style:const TextStyle(color:Colors.white70)),
+      const SizedBox(height:8),
+      Wrap(spacing:8,children:[
+        OutlinedButton.icon(onPressed:widget.enabled?()=>setState(()=>horizontal=!horizontal):null,icon:const Icon(Icons.screen_rotation),label:Text(horizontal?'أفقي':'رأسي')),
+        OutlinedButton.icon(onPressed:widget.enabled&&preview.isNotEmpty?()=>setState(()=>preview=[]):null,icon:const Icon(Icons.undo),label:const Text('إلغاء الاختيار')),
+        OutlinedButton(onPressed:widget.enabled?reset:null,child:const Text('إعادة التوزيع')),
+      ]),
+      Expanded(child:Center(child:AspectRatio(aspectRatio:1,child:GridView.builder(
+        padding:const EdgeInsets.all(10),itemCount:64,
+        gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:8,crossAxisSpacing:3,mainAxisSpacing:3),
+        itemBuilder:(context,i){
+          final isCurrent=current.contains(i),isUsed=used.contains(i);
+          return InkWell(onTap:widget.enabled&&selected<5?()=>tapCell(i):null,
+            child:Container(decoration:BoxDecoration(color:isCurrent?pink:isUsed?purple:const Color(0xFF244B70),borderRadius:BorderRadius.circular(6),border:Border.all(color:Colors.white24)),
+              child:(isCurrent||isUsed)?const Icon(Icons.directions_boat,color:Colors.white,size:17):null));
+        }))))),
+      Padding(padding:const EdgeInsets.all(12),child:FilledButton.icon(
+        onPressed:widget.enabled&&ready?()=>widget.onConfirm([...ships,preview]):null,
+        icon:const Icon(Icons.check_circle),label:const Text('تأكيد الأسطول'))),
+    ]);
+  }
+}
+
+class LudoBoard extends StatelessWidget {
+  final Map<String,dynamic> state;
+  final bool enabled,playerOne;
+  final void Function(String,dynamic) onMove;
+  const LudoBoard({super.key,required this.state,required this.enabled,required this.onMove,required this.playerOne});
+  static const safe={0,8,13,21,26,34,39,47};
+  @override Widget build(BuildContext context){
+    final mine=List<int>.from(state['myTokens'] as List? ?? [-1,-1,-1,-1]);
+    final theirs=List<int>.from(state['opponentTokens'] as List? ?? [-1,-1,-1,-1]);
+    final dice=state['dice'] as int? ?? 0;
+    final start=playerOne?0:26,enemyStart=playerOne?26:0;
+    bool canMove(int p)=>p==-1?dice==6:p<57&&p+dice<=57;
+    return Column(children:[
+      Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+        Text('أنت • ${mine.where((p)=>p==57).length}/4',style:const TextStyle(color:pink,fontWeight:FontWeight.bold)),
+        Container(width:60,height:60,alignment:Alignment.center,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16)),child:Text(dice==0?'🎲':'$dice',style:const TextStyle(color:bg,fontSize:30,fontWeight:FontWeight.bold))),
+        Text('الخصم • ${theirs.where((p)=>p==57).length}/4',style:const TextStyle(color:purple,fontWeight:FontWeight.bold)),
+      ])),
+      Expanded(child:Center(child:AspectRatio(aspectRatio:1,child:LayoutBuilder(builder:(context,c){
+        final side=c.maxWidth,center=side/2,radius=side*.39;
+        final points=List.generate(52,(i){final angle=-math.pi/2+2*math.pi*i/52;return Offset(center+radius*math.cos(angle),center+radius*math.sin(angle));});
+        final mineAt=<int,List<int>>{},enemyAt=<int,List<int>>{};
+        for(var i=0;i<4;i++){if(mine[i]>=0&&mine[i]<52){final k=(start+mine[i])%52;(mineAt[k]??=[]).add(i);}if(theirs[i]>=0&&theirs[i]<52){final k=(enemyStart+theirs[i])%52;(enemyAt[k]??=[]).add(i);}}
+        return Stack(children:[
+          Positioned.fill(child:CustomPaint(painter:_LudoPainter(points))),
+          for(var i=0;i<52;i++)Positioned(left:points[i].dx-10,top:points[i].dy-10,child:Container(width:20,height:20,alignment:Alignment.center,decoration:BoxDecoration(color:safe.contains(i)?const Color(0xFFFFD166):panel,shape:BoxShape.circle,border:Border.all(color:Colors.white38)),child:Text(mineAt.containsKey(i)?'●':enemyAt.containsKey(i)?'○':'',style:TextStyle(color:mineAt.containsKey(i)?pink:purple,fontSize:14)))),
+          Positioned(left:center-35,top:center-35,child:Container(width:70,height:70,alignment:Alignment.center,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:Colors.white24)),child:const Text('FINISH',style:TextStyle(fontWeight:FontWeight.bold)))),
+        ]);
+      })))),
+      Wrap(spacing:6,runSpacing:6,children:[for(var i=0;i<4;i++)ActionChip(
+        backgroundColor:mine[i]==57?Colors.green:panel,
+        label:Text('قطعة ${i+1}: ${mine[i]==-1?'البيت':mine[i]==57?'وصلت':mine[i]+1}',style:const TextStyle(color:Colors.white)),
+        onPressed:enabled&&dice>0&&canMove(mine[i])?()=>onMove('token',i):null)]),
+      Padding(padding:const EdgeInsets.all(8),child:FilledButton.icon(onPressed:enabled&&dice==0?()=>onMove('roll',true):null,icon:const Icon(Icons.casino),label:const Text('ارمِ النرد'))),
+      const Text('تحتاج 6 للخروج • الخانات الذهبية آمنة • أكل قطعة الخصم يعيدها للبيت',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70,fontSize:12)),
+    ]);
+  }
+}
+class _LudoPainter extends CustomPainter{
+  final List<Offset> points;
+  _LudoPainter(this.points);
+  @override void paint(Canvas canvas,Size size){
+    final p=Paint()..color=Colors.white30..style=PaintingStyle.stroke..strokeWidth=1.5;
+    final path=Path();
+    for(var i=0;i<points.length;i++){if(i==0)path.moveTo(points[i].dx,points[i].dy);else path.lineTo(points[i].dx,points[i].dy);}
+    path.close();canvas.drawPath(path,p);
+  }
+  @override bool shouldRepaint(covariant _LudoPainter old)=>false;
+}
 
 class DrawingBoard extends StatefulWidget {
   final Map<String, dynamic> state;
