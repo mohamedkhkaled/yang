@@ -240,10 +240,10 @@ async function submitMove(roomCode, request, env, uid) {
       for(const length of [4,3,2,2]) {
         let cells, attempts=0;
         do {
-          const horizontal=randomInt(2)===0, row=randomInt(8), col=randomInt(8);
+          const horizontal=randomInt(2)===0;
+          const row=randomInt(horizontal?8:9-length+1);
+          const col=randomInt(horizontal?9-length+1:8);
           cells=Array.from({length},(_,n)=>horizontal?row*8+col+n:(row+n)*8+col);
-          if (horizontal && col + length > 8) cells = [64];
-          if (!horizontal && row + length > 8) cells = [64];
           attempts++;
         } while(cells.some(c=>c>=64 || occupied.has(c)) && attempts<200);
         cells.forEach(c=>occupied.add(c)); ships.push(...cells);
