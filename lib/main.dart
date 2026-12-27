@@ -625,7 +625,7 @@ class GameBoard extends StatelessWidget {
           final r=i~/9,c=i%9;
           if(r.isEven && c.isEven) return const Center(child: CircleAvatar(radius:5,backgroundColor:Colors.white));
           if(r.isEven && c.isOdd) {final edge=(r~/2)*5+c~/2;return InkWell(onTap:enabled&&!h[edge]?()=>onMove('edge',edge):null,child: Center(child: Container(height:5,margin:const EdgeInsets.symmetric(horizontal:1),decoration:BoxDecoration(color:h[edge]?pink:Colors.white24,borderRadius:BorderRadius.circular(5)))));}
-          if(r.isOdd && c.isEven) {final edge=20+(r~/2)*4+c~/2;return InkWell(onTap:enabled&&!v[edge-20]?()=>onMove('edge',edge):null,child: Center(child: Container(width:5,margin:const EdgeInsets.symmetric(vertical:1),decoration:BoxDecoration(color:v[edge-20]?purple:Colors.white24,borderRadius:BorderRadius.circular(5)))));}
+          if(r.isOdd && c.isEven) {final edge=20+(r~/2)*5+c~/2;return InkWell(onTap:enabled&&!v[edge-20]?()=>onMove('edge',edge):null,child: Center(child: Container(width:5,margin:const EdgeInsets.symmetric(vertical:1),decoration:BoxDecoration(color:v[edge-20]?purple:Colors.white24,borderRadius:BorderRadius.circular(5)))));}
           final owner=boxes[(r~/2)*4+c~/2];
           return Container(margin:const EdgeInsets.all(2),decoration:BoxDecoration(color:owner=='Player 1'?pink.withOpacity(.55):owner=='Player 2'?purple.withOpacity(.55):Colors.transparent,borderRadius:BorderRadius.circular(5)));
         })))),
