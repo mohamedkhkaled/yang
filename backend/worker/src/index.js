@@ -95,7 +95,8 @@ function publicRoom(row, uid) {
   const state = JSON.parse(row.public_state);
   if (!players[uid]) throw new Error("You are not a member of this room.");
   if (row.game === "Memory" && state.mismatchAt && Date.now() - state.mismatchAt >= 1100) {
-    state.open = []; state.revealed = {}; state.mismatchAt = 0;
+    for (const index of state.open || []) delete state.revealed[String(index)];
+    state.open = []; state.mismatchAt = 0;
   }
   if (row.game === "Battleship") {
     const secret = JSON.parse(row.private_state);
@@ -352,7 +353,10 @@ async function submitMove(roomCode, request, env, uid) {
   } else if(row.game==="Memory") {
     const card=value, deck=secret.deck;
     if(action!=="flip"||!Number.isInteger(card)||card<0||card>=deck.length||state.winner) reject("Invalid card.");
-    if(state.mismatchAt && Date.now()-state.mismatchAt>=1100){state.open=[];state.revealed={};state.mismatchAt=0;}
+    if(state.mismatchAt && Date.now()-state.mismatchAt>=1100){
+      for(const index of state.open || []) delete state.revealed[String(index)];
+      state.open=[];state.mismatchAt=0;
+    }
     if(state.matched.includes(card)) reject("That card is already matched.");
     if(state.open.includes(card)) reject("That card is already open.");
     if(state.open.length===2) reject("Wait for the cards to reset.");
