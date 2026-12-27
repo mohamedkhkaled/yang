@@ -773,8 +773,8 @@ class LudoBoard extends StatelessWidget {
           if(isCenter)color=const Color(0xFF4A365E);
           final own=ownAt[k]??[],enemy=enemyAt[k]??[];
           final tokenWidgets=<Widget>[];
-          for(var n=0;n<own.length;n++)tokenWidgets.add(Container(width:12,height:12,decoration:BoxDecoration(color:mineColor,shape:BoxShape.circle,border:const Border.fromBorderSide(BorderSide(color:Colors.white,width:1)))));
-          for(var n=0;n<enemy.length;n++)tokenWidgets.add(Container(width:12,height:12,decoration:BoxDecoration(color:enemyColor,shape:BoxShape.circle,border:const Border.fromBorderSide(BorderSide(color:Colors.white,width:1)))));
+          for(final _ in own)tokenWidgets.add(Container(width:12,height:12,decoration:BoxDecoration(color:mineColor,shape:BoxShape.circle,border:const Border.fromBorderSide(BorderSide(color:Colors.white,width:1)))));
+          for(final _ in enemy)tokenWidgets.add(Container(width:12,height:12,decoration:BoxDecoration(color:enemyColor,shape:BoxShape.circle,border:const Border.fromBorderSide(BorderSide(color:Colors.white,width:1)))));
           final ownToken=own.isNotEmpty?own.first:null;
           return InkWell(
             onTap:enabled&&dice>0&&ownToken!=null&&canMove(mine[ownToken])?()=>onMove('token',ownToken):null,
