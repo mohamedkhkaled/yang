@@ -829,7 +829,7 @@ class _DrawingBoardState extends State<DrawingBoard> {
         return GestureDetector(
           onPanStart:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);}:null,
           onPanUpdate:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[...live,{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);}:null,
-          onPanEnd:drawer&&widget.enabled?(_){if(live.isNotEmpty)widget.onMove('stroke',live);setState(()=>live=[]);}:null,
+          onPanEnd:drawer&&widget.enabled?(_){if(live.isNotEmpty)widget.onMove('stroke',_trimStroke(live));setState(()=>live=[]);}:null,
           child:Container(
             color:const Color(0xFF171126),
             width:double.infinity,
@@ -845,6 +845,11 @@ class _DrawingBoardState extends State<DrawingBoard> {
         const SizedBox(width:8),FilledButton(onPressed:widget.enabled?_sendGuess:null,child:const Text('خمن')),
       ])),
     ]);
+  }
+  List<Map<String,dynamic>> _trimStroke(List<Map<String,dynamic>> points){
+    const limit=110;
+    if(points.length<=limit)return List<Map<String,dynamic>>.from(points);
+    return List<Map<String,dynamic>>.generate(limit,(i)=>points[(i*(points.length-1)/(limit-1)).round()]);
   }
   void _sendGuess(){final value=guess.text.trim();if(value.isNotEmpty){widget.onMove('guess',value);guess.clear();}}
 }
