@@ -774,7 +774,7 @@ class LudoBoard extends StatelessWidget {
           return InkWell(
             onTap:enabled&&dice>0&&ownToken!=null&&canMove(mine[ownToken])?()=>onMove('token',ownToken):null,
             child:Container(margin:const EdgeInsets.all(.35),decoration:BoxDecoration(color:color,border:Border.all(color:onTrack||isOneLane||isTwoLane?Colors.white24:Colors.transparent,width:.4)),
-              child:tokenWidgets.isEmpty?((isCenter&&r==7&&c==7)?const Center(child:Icon(Icons.star,color:Colors.amber,size:18)):null):Center(child:Wrap(spacing:0,runSpacing:0,children:tokenWidgets.take(4).toList())));
+              child:tokenWidgets.isEmpty?((isCenter&&r==7&&c==7)?const Center(child:Icon(Icons.star,color:Colors.amber,size:18)):null):Center(child:Wrap(spacing:0,runSpacing:0,children:tokenWidgets.take(4).toList()))));
         },
       )))),
       Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Wrap(spacing:5,children:[for(var i=0;i<4;i++)ActionChip(
