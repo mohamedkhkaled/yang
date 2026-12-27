@@ -345,9 +345,15 @@ async function submitMove(roomCode, request, env, uid) {
       const norm=x=>x.toLowerCase().replace(/[ًٌٍَُِّْـٰ]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[^ء-ي]/g,"");
       if(norm(value) && norm(value)===norm(secret.word||"")) {
         state.scores[uid]=(state.scores[uid]||0)+1;
-        state.lastRoundWinner=players[uid]; state.lastRoundResult="إجابة صحيحة!"; state.phase="choose"; state.drawer=uid; state.round++;
-        state.deadline=0; state.lastGuess=null; secret.word=""; secret.options={[uid]:pickDrawingWords()};
-        state.strokes=[]; nextTurn=uid;
+        if(state.scores[uid]>=5) {
+          state.winner=players[uid]; state.phase="finished"; state.deadline=0;
+          state.lastRoundWinner=players[uid]; state.lastRoundResult="وصلت إلى ٥ نقاط وفزت بالجيم!";
+          state.lastGuess=null; secret.word=""; state.strokes=[]; finished=true; nextTurn=uid;
+        } else {
+          state.lastRoundWinner=players[uid]; state.lastRoundResult="إجابة صحيحة!"; state.phase="choose"; state.drawer=uid; state.round++;
+          state.deadline=0; state.lastGuess=null; secret.word=""; secret.options={[uid]:pickDrawingWords()};
+          state.strokes=[]; nextTurn=uid;
+        }
       } else { state.lastGuess={player:uid,correct:false,at:Date.now()}; nextTurn=state.drawer; }
     } else reject("Invalid drawing action.");
   } else if(row.game==="Memory") {
