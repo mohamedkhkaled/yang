@@ -83,6 +83,7 @@ function connectWinner(b,row,col,mark) {
 async function roomFor(db, roomCode) {
   return await db.prepare("SELECT * FROM rooms WHERE code=?").bind(roomCode).first();
 }
+function cleanName(value) { return typeof value === "string" ? value.trim().slice(0, 20) || "Player" : "Player"; }
 function publicRoom(row, uid) {
   const players = JSON.parse(row.players);
   const state = JSON.parse(row.public_state);
@@ -115,6 +116,7 @@ async function createRoom(request, env, uid) {
   const images = game === "Memory" ? validateImages(body.imageUrls) : [];
   await env.DB.prepare("DELETE FROM rooms WHERE created_at < ?").bind(Date.now() - 24 * 60 * 60 * 1000).run();
   const {state,secret} = initial(game,uid,images);
+  state.names = { [uid]: cleanName(body.name) };
   for(let i=0;i<8;i++) {
     const c=code(), now=Date.now();
     try {
@@ -127,7 +129,8 @@ async function createRoom(request, env, uid) {
   }
   return fail("Could not create a room.",500);
 }
-async function joinRoom(roomCode, env, uid) {
+async function joinRoom(roomCode, env, uid, request) {
+  const body = await request.json().catch(() => ({}));
   if (!/^[A-HJ-NP-Z2-9]{6}$/.test(roomCode)) return fail("Invalid room code.");
   const row=await roomFor(env.DB,roomCode);
   if(!row) return fail("Room not found.",404);
@@ -135,8 +138,11 @@ async function joinRoom(roomCode, env, uid) {
   if(players[uid]) return json({code:roomCode});
   if(row.status!=="waiting" || Object.keys(players).length!==1) return fail("Room is full or already started.",409);
   players[uid]="Player 2";
-  const result=await env.DB.prepare("UPDATE rooms SET players=?,status='playing',updated_at=?,version=version+1 WHERE code=? AND status='waiting' AND version=?")
-    .bind(JSON.stringify(players),Date.now(),roomCode,row.version).run();
+  const state = JSON.parse(row.public_state);
+  state.names ||= {};
+  state.names[uid] = cleanName(body.name);
+  const result=await env.DB.prepare("UPDATE rooms SET players=?,public_state=?,status='playing',updated_at=?,version=version+1 WHERE code=? AND status='waiting' AND version=?")
+    .bind(JSON.stringify(players),JSON.stringify(state),Date.now(),roomCode,row.version).run();
   if(!result.meta.changes) return fail("Room changed. Please try again.",409);
   return json({code:roomCode});
 }
@@ -233,7 +239,7 @@ async function handle(request, env) {
       try { return json({room:publicRoom(row,uid)}); } catch(e) { return fail(e.message,403); }
     }
     match=path.match(/^\/rooms\/([A-HJ-NP-Z2-9]{6})\/join$/);
-    if(request.method==="POST"&&match) return await joinRoom(match[1],env,uid);
+    if(request.method==="POST"&&match) return await joinRoom(match[1],env,uid,request);
     match=path.match(/^\/rooms\/([A-HJ-NP-Z2-9]{6})\/move$/);
     if(request.method==="POST"&&match) return await submitMove(match[1],request,env,uid);
     return fail("Not found.",404);
