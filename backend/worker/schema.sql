@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS rooms (
   code TEXT PRIMARY KEY,
-  game TEXT NOT NULL CHECK (game IN ('Memory','XO','Hangman','Mastermind','Connect 4','Ludo','Battleship','Dots & Boxes','ارسم وخمّن')),
+  game TEXT NOT NULL CHECK (game IN ('Memory','XO','Hangman','Mastermind','Connect 4','Ludo','Battleship','ارسم وخمّن')),
   players TEXT NOT NULL,
   turn TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('waiting','playing','finished')),
