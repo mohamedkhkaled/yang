@@ -704,7 +704,7 @@ class _BattleshipSetupState extends State<BattleshipSetup>{
           return InkWell(onTap:widget.enabled&&selected<5?()=>tapCell(i):null,
             child:Container(decoration:BoxDecoration(color:isCurrent?pink:isUsed?purple:const Color(0xFF244B70),borderRadius:BorderRadius.circular(6),border:Border.all(color:Colors.white24)),
               child:(isCurrent||isUsed)?const Icon(Icons.directions_boat,color:Colors.white,size:17):null));
-        }))))),
+        })))),
       Padding(padding:const EdgeInsets.all(12),child:FilledButton.icon(
         onPressed:widget.enabled&&ready?()=>widget.onConfirm([...ships,preview]):null,
         icon:const Icon(Icons.check_circle),label:const Text('تأكيد الأسطول'))),
@@ -983,8 +983,6 @@ class _SecretWordBoardState extends State<SecretWordBoard> {
     ],
   );
 }
-
-Widget _ludoToken(int position, Color color, {bool selected=false}) => Container(width:46,height:46,alignment:Alignment.center,decoration:BoxDecoration(color:position<0?color.withOpacity(.18):color,borderRadius:BorderRadius.circular(14),border:Border.all(color:selected?Colors.white:color,width:selected?3:1.5)),child:Text(position<0?'🏠':position>=57?'★':'${position+1}',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:position>=57?22:16)));
 
 class GameIllustration extends StatelessWidget {
   final String game;
