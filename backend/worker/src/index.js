@@ -219,41 +219,44 @@ async function submitMove(roomCode, request, env, uid) {
       finished=!!state.winner;
     }
   } else if(row.game==="Ludo") {
-    state.tokens[uid] ||= [-1,-1,-1,-1];
-    if (action === "roll") {
-      if (state.dice !== 0) reject("Move a token before rolling again.");
-      state.dice = randomInt(6) + 1; state.lastRoll = state.dice; nextTurn = uid;
-    } else if (action === "token") {
-      const i=value;
-      if(state.dice<1 || !Number.isInteger(i) || i<0 || i>3) reject("Roll the dice first.");
-      const positions=state.tokens[uid];
-      if(positions[i]===-1 && state.dice!==6) reject("You need a six to bring a token out.");
+    state.tokens[uid] ||= [-1,-1,-1,-1]; state.tokens[other] ||= [-1,-1,-1,-1];
+    const start=players[uid]==="Player 1"?0:26, enemyStart=players[other]==="Player 1"?0:26;
+    const safe=new Set([0,8,13,21,26,34,39,47]);
+    if(state.winner) reject("Game finished.");
+    if(action==="roll") {
+      if(state.dice!==0) reject("Move a token before rolling again.");
+      state.dice=randomInt(6)+1; state.lastRoll=state.dice; nextTurn=uid;
+      if(!state.tokens[uid].some(p=>p===-1?state.dice===6:p<57&&p+state.dice<=57)){state.dice=0;nextTurn=other;}
+    } else if(action==="token") {
+      const i=value, positions=state.tokens[uid];
+      if(state.dice<1||!Number.isInteger(i)||i<0||i>3) reject("Roll the dice first.");
+      if(positions[i]===-1&&state.dice!==6) reject("You need a six to bring a token out.");
       if(positions[i]>=57) reject("That token has finished.");
       const next=positions[i]===-1?0:positions[i]+state.dice;
       if(next>57) reject("You need an exact roll to finish.");
-      positions[i]=next; state.dice=0;
-      state.winner=positions.every(p=>p===57)?players[uid]:""; finished=!!state.winner;
-      nextTurn=finished || state.lastRoll!==6 ? other : uid;
+      positions[i]=next;
+      if(next<52){const landed=(start+next)%52;if(!safe.has(landed)){state.tokens[other]=state.tokens[other].map(p=>p>=0&&p<52&&(enemyStart+p)%52===landed?-1:p);}}
+      state.dice=0;state.winner=positions.every(p=>p===57)?players[uid]:"";finished=!!state.winner;
+      nextTurn=finished||state.lastRoll===6?uid:other;
     } else reject("Invalid Ludo move.");
   } else if(row.game==="Battleship") {
     secret.fleets ||= {};
     if(state.winner) reject("Game finished.");
     if(state.phase==="setup") {
-      if(action!=="fleet" || secret.fleets[uid]) reject("Fleet already placed.");
-      const occupied=new Set(), ships=[];
-      for(const length of [4,3,2,2]) {
-        let cells, attempts=0;
-        do {
-          const horizontal=randomInt(2)===0;
-          const row=randomInt(horizontal?8:9-length+1);
-          const col=randomInt(horizontal?9-length+1:8);
-          cells=Array.from({length},(_,n)=>horizontal?row*8+col+n:(row+n)*8+col);
-          attempts++;
-        } while(cells.some(c=>c>=64 || occupied.has(c)) && attempts<200);
-        cells.forEach(c=>occupied.add(c)); ships.push(...cells);
+      if(action!=="fleet"||secret.fleets[uid]||!Array.isArray(value)||value.length!==5) reject("Place all five ships before confirming.");
+      const lengths=[5,4,3,2,2],occupied=new Set(),ships=[];
+      for(let n=0;n<5;n++){
+        const cells=value[n],len=lengths[n];
+        if(!Array.isArray(cells)||cells.length!==len||cells.some(c=>!Number.isInteger(c)||c<0||c>=64||occupied.has(c))) reject("Invalid ship placement.");
+        const rows=cells.map(c=>Math.floor(c/8)),cols=cells.map(c=>c%8);
+        const sameRow=rows.every(x=>x===rows[0]),sameCol=cols.every(x=>x===cols[0]);
+        const sorted=[...cells].sort((x,y)=>x-y);
+        const straight=sameRow?sorted.every((x,i)=>i===0||x===sorted[i-1]+1):sameCol?sorted.every((x,i)=>i===0||x===sorted[i-1]+8):false;
+        if(!straight) reject("Ships must be straight and contiguous.");
+        cells.forEach(c=>occupied.add(c));ships.push(...cells);
       }
-      secret.fleets[uid]=ships; state.ready[uid]=true;
-      if(secret.fleets[other]) {state.phase="battle";nextTurn=Object.keys(players).find(p=>players[p]==="Player 1");}
+      secret.fleets[uid]=ships;state.ready[uid]=true;
+      if(secret.fleets[other]){state.phase="battle";nextTurn=Object.keys(players).find(p=>players[p]==="Player 1");}
       else nextTurn=uid;
     } else {
       if(action!=="shot" || !Number.isInteger(value) || value<0 || value>=64) reject("Invalid target.");
