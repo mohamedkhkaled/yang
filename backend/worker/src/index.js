@@ -180,14 +180,14 @@ async function submitMove(roomCode, request, env, uid) {
     if(action!=="place"||!Number.isInteger(i)||i<0||i>8||state.winner) reject("Invalid square.");
     if(state.board[i]!=="") reject("That square is occupied.");
     state.board[i]=players[uid]==="Player 1"?"X":"O";
-    state.winner=xoWinner(state.board); finished=!!state.winner;
+    const outcome=xoWinner(state.board); state.winner=outcome==="X"?"Player 1":outcome==="O"?"Player 2":outcome; finished=!!state.winner;
   } else if(row.game==="Connect 4") {
     const col=value;
     if(action!=="drop"||!Number.isInteger(col)||col<0||col>6||state.winner) reject("Invalid column.");
     let r=-1; for(let x=5;x>=0;x--) if(state.board[x*7+col]===""){r=x;break;}
     if(r<0) reject("That column is full.");
     const mark=players[uid]==="Player 1"?"X":"O";
-    state.board[r*7+col]=mark; state.winner=connectWinner(state.board,r,col,mark); finished=!!state.winner;
+    state.board[r*7+col]=mark; const outcome=connectWinner(state.board,r,col,mark); state.winner=outcome==="X"?"Player 1":outcome==="O"?"Player 2":outcome; finished=!!state.winner;
   } else if(row.game==="Hangman" || row.game==="Mastermind") {
     if (state.winner) reject("Game finished.");
     secret.choices ||= {};
@@ -325,7 +325,12 @@ async function submitMove(roomCode, request, env, uid) {
         state.mismatchAt=Date.now(); nextTurn=other;
       }
     } else nextTurn=uid;
-    state.winner=state.matched.length===deck.length?"Completed":"";
+    if(state.matched.length===deck.length) {
+      const playerOne=Object.keys(players).find(p=>players[p]==="Player 1");
+      const playerTwo=Object.keys(players).find(p=>players[p]==="Player 2");
+      const scoreOne=state.scores[playerOne]||0, scoreTwo=state.scores[playerTwo]||0;
+      state.winner=scoreOne===scoreTwo?"Draw":scoreOne>scoreTwo?"Player 1":"Player 2";
+    } else state.winner="";
     finished=!!state.winner;
   } else reject("Unsupported game.");
   const now=Date.now();
