@@ -170,7 +170,7 @@ async function submitMove(roomCode, request, env, uid) {
   if(!row) return fail("Room not found.",404);
   const players=JSON.parse(row.players);
   if(!players[uid] || row.status!=="playing") return fail("You are not an active player.",403);
-  if(row.turn!==uid && !(["Hangman","Mastermind","Battleship"].includes(row.game) && JSON.parse(row.public_state).phase==="setup") && !(row.game==="ارسم وخمّن" && JSON.parse(row.public_state).phase==="guess" && JSON.parse(row.public_state).drawer!==uid)) return fail("It is not your turn.",409);
+  if(row.turn!==uid && !(["Hangman","Mastermind","Battleship"].includes(row.game) && JSON.parse(row.public_state).phase==="setup") && !(row.game==="ارسم وخمّن" && JSON.parse(row.public_state).phase==="draw" && JSON.parse(row.public_state).drawer!==uid)) return fail("It is not your turn.",409);
   const state=JSON.parse(row.public_state), secret=JSON.parse(row.private_state);
   const other=Object.keys(players).find(p=>p!==uid);
   let nextTurn=other, finished=false;
