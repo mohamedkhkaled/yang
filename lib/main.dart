@@ -741,7 +741,11 @@ class _DrawingPainter extends CustomPainter {
     for(final stroke in [...strokes,if(live.isNotEmpty)live]) {
       final points=stroke.map((p)=>Map<String,dynamic>.from(p as Map)).toList();
       if(points.isEmpty)continue;
-      final paint=Paint()..color=palette[points.first['c']]??Colors.white..strokeWidth=(points.first['w'] as num).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+      final paint=Paint();
+      paint.color=palette[points.first['c']] ?? Colors.white;
+      paint.strokeWidth=(points.first['w'] as num).toDouble();
+      paint.strokeCap=StrokeCap.round;
+      paint.style=PaintingStyle.stroke;
       if(points.length==1){final p=points.first;canvas.drawCircle(Offset((p['x'] as num)*size.width,(p['y'] as num)*size.height),paint.strokeWidth/2,paint..style=PaintingStyle.fill);}
       else {final path=Path()..moveTo((points.first['x'] as num)*size.width,(points.first['y'] as num)*size.height);for(final p in points.skip(1)){path.lineTo((p['x'] as num)*size.width,(p['y'] as num)*size.height);}canvas.drawPath(path,paint);}
     }
