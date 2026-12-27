@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -61,10 +63,62 @@ Future<Map<String, dynamic>> callApi(String method, String path, [Map<String, dy
   return decoded;
 }
 
+
+final music = AudioPlayer();
+late SharedPreferences prefs;
+String playerName = '';
+double volume = 0.35;
+int trackIndex = 0;
+bool muted = false;
+final playlist = <String>["music/Hamza Namira - El Kessa Welly Kan _ حمزة نمرة - القصة واللي كان(MP3_160K).mp3","music/Lady Gaga - Always Remember Us This Way (Lyrics)(MP3_160K).mp3","music/Mazyn x Kasha - 3ayzani A2ool Eh _ _ مازن و كاشا - عايزاني أقول إيه ؟ (Official Audio)(MP3_160K).mp3","music/Stephen Sanchez_ Em Beihold - Until I Found You (Lyric Video)(MP3_160K).mp3","music/TUL8TE - Ha_ak Alaya  I تووليت - حقك عليا(MP3_160K).mp3","music/TUL8TE - Wala Ash Wala Kan I تووليت  - ولا عاش ولا كان(MP3_160K).mp3"];
+const trackTitles = <String>['القصة واللي كان','Always Remember Us This Way','عايزاني أقول إيه','Until I Found You','حقك عليا','ولا عاش ولا كان'];
+Future<void> playTrack(int index) async {
+  trackIndex = index % playlist.length;
+  try { await music.play(AssetSource(playlist[trackIndex]), volume: muted ? 0 : volume); } catch (_) {}
+}
+Future<void> initPreferences() async {
+  prefs = await SharedPreferences.getInstance();
+  playerName = prefs.getString('playerName') ?? '';
+  volume = prefs.getDouble('volume') ?? 0.35;
+  muted = prefs.getBool('muted') ?? false;
+  trackIndex = (prefs.getInt('trackIndex') ?? 0) % playlist.length;
+  music.onPlayerComplete.listen((_) { playTrack((trackIndex + 1) % playlist.length); });
+  await playTrack(trackIndex);
+}
+Future<void> showSettings(BuildContext context, {bool first = false}) async {
+  final controller = TextEditingController(text: playerName);
+  await showDialog<void>(context: context, barrierDismissible: !first,
+    builder: (dialogContext) => StatefulBuilder(builder: (context, setLocal) =>
+      PopScope(canPop: !first || playerName.isNotEmpty, child: AlertDialog(
+        backgroundColor: panel,
+        title: Text(first ? 'Choose your name' : 'Settings'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: controller, maxLength: 20, decoration: const InputDecoration(labelText: 'Your name')),
+          if (!first) ...[
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Mute music'), value: muted,
+              onChanged: (v) { setLocal(() => muted = v); prefs.setBool('muted', v); music.setVolume(v ? 0 : volume); }),
+            Slider(value: volume, onChanged: (v) { setLocal(() => volume = v); prefs.setDouble('volume', v); music.setVolume(muted ? 0 : v); }),
+            DropdownButton<int>(isExpanded: true, value: trackIndex,
+              items: [for (int i = 0; i < playlist.length; i++) DropdownMenuItem(value: i, child: Text(trackTitles[i], overflow: TextOverflow.ellipsis))],
+              onChanged: (v) { if (v != null) { playTrack(v); prefs.setInt('trackIndex', v); setLocal(() {}); } }),
+          ],
+        ])),
+        actions: [FilledButton(onPressed: () async {
+          if (controller.text.trim().isEmpty) return;
+          playerName = controller.text.trim();
+          await prefs.setString('playerName', playerName);
+          if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+        }, child: const Text('Save'))],
+      )),
+    ));
+  controller.dispose();
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
   await FirebaseAuth.instance.signInAnonymously();
+  await initPreferences();
   runApp(const YangApp());
 }
 
@@ -75,17 +129,33 @@ class YangApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     title: 'Yang',
     theme: ThemeData.dark().copyWith(
-      scaffoldBackgroundColor: bg,
+      scaffoldBackgroundColor: Colors.transparent,
       appBarTheme: const AppBarTheme(backgroundColor: bg, elevation: 0, centerTitle: true),
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14))),
       colorScheme: ColorScheme.fromSeed(seedColor: pink, brightness: Brightness.dark),
     ),
+    builder: (context, child) => Stack(fit: StackFit.expand, children: [
+      Image.asset('assets/images/VEGA_1798222876760.jpg', fit: BoxFit.cover),
+      const ColoredBox(color: Color(0xD9100B20)),
+      child ?? const SizedBox.shrink(),
+    ]),
     home: const HomeScreen(),
   );
 }
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (playerName.isEmpty) WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showSettings(context, first: true);
+    });
+  }
 
   Future<void> create(BuildContext context, String game) async {
     try {
@@ -105,6 +175,7 @@ class HomeScreen extends StatelessWidget {
       }
       final result = await callApi('POST', '/rooms', {
         'game': game,
+        'name': playerName,
         if (game == 'Memory') 'imageUrls': imageUrls,
       });
       final code = result['code'] as String;
@@ -117,7 +188,7 @@ class HomeScreen extends StatelessWidget {
   Future<void> join(BuildContext context, String code) async {
     try {
       final normalized = code.trim().toUpperCase();
-      await callApi('POST', '/rooms/$normalized/join');
+      await callApi('POST', '/rooms/$normalized/join', {'name': playerName});
       if (context.mounted) {
         Navigator.push(context, MaterialPageRoute(builder: (_) => RoomScreen(code: normalized)));
       }
@@ -158,7 +229,7 @@ class HomeScreen extends StatelessWidget {
     body: DecoratedBox(
       decoration: const BoxDecoration(gradient: LinearGradient(
         begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [Color(0xFF26133E), bg, Color(0xFF130E26)],
+        colors: [Colors.transparent, Colors.transparent, Colors.transparent],
       )),
       child: SafeArea(
         child: CustomScrollView(
@@ -168,6 +239,7 @@ class HomeScreen extends StatelessWidget {
               sliver: SliverToBoxAdapter(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Align(alignment: Alignment.centerRight, child: IconButton(onPressed: () => showSettings(context), icon: const Icon(Icons.tune_rounded))),
                   const Text('Yang 💞', style: TextStyle(fontSize: 42, fontWeight: FontWeight.w900, letterSpacing: -2, color: Colors.white)),
                   const Text('Play together, anywhere', style: TextStyle(color: Colors.white70, fontSize: 16)),
                   const SizedBox(height: 24),
@@ -326,7 +398,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Widget build(BuildContext context) {
     final current = room;
     return Scaffold(
-      appBar: AppBar(title: Text('Room ${widget.code}'), backgroundColor: bg),
+      appBar: AppBar(title: Text('Room ${widget.code}'), backgroundColor: Colors.transparent),
       body: loading && current == null
           ? const Center(child: CircularProgressIndicator())
           : error != null && current == null
@@ -347,7 +419,7 @@ class _RoomScreenState extends State<RoomScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Waiting for player 2...'),
+            const Text('Waiting for your opponent...'),
             const SizedBox(height: 10),
             const Text('Share this code'),
             SelectableText(widget.code, style: const TextStyle(fontSize: 34, color: pink, fontWeight: FontWeight.bold)),
@@ -356,6 +428,7 @@ class _RoomScreenState extends State<RoomScreen> {
       );
     }
     final isPlayerOne = players[uid] == 'Player 1';
+    final names = Map<String, dynamic>.from((state['names'] as Map?) ?? {});
     final otherPlayer = players.keys.firstWhere((player) => player != uid);
     final finished = (state['winner'] ?? '') != '';
     return Column(
@@ -363,7 +436,7 @@ class _RoomScreenState extends State<RoomScreen> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            finished ? 'Winner: ${state['winner']}' : state['phase'] == 'setup' ? 'Choose your secret' : turn == uid ? 'Your turn' : 'Opponent turn',
+            finished ? 'Winner: ${names[players.entries.where((e) => e.value == state['winner']).map((e) => e.key).firstOrNull] ?? state['winner']}' : state['phase'] == 'setup' ? 'Choose your secret' : turn == uid ? 'Your turn' : 'Opponent turn',
             style: const TextStyle(color: pink, fontSize: 18),
           ),
         ),
