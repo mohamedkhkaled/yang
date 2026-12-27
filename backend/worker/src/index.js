@@ -275,7 +275,7 @@ async function submitMove(roomCode, request, env, uid) {
     edges[index]=true; let completed=0;
     for(let r=0;r<8;r++) for(let c=0;c<8;c++) {
       const b=r*8+c; if(state.boxes[b]) continue;
-      const top=r*9+c, bottom=(r+1)*9+c, left=72+r*8+c, right=72+r*8+c+1;
+      const top=r*8+c, bottom=(r+1)*8+c, left=72+r*9+c, right=72+r*9+c+1;
       if(state.h[top]&&state.h[bottom]&&state.v[left]&&state.v[right]) {state.boxes[b]=players[uid];completed++;}
     }
     if(completed) state.scores[players[uid]]=(state.scores[players[uid]]||0)+completed;
