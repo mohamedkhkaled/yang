@@ -391,6 +391,7 @@ async function handle(request, env) {
     if(request.method==="GET"&&match) {
       let row=await roomFor(env.DB,match[1]);
       if(!row) return fail("Room not found.",404);
+      if(!JSON.parse(row.players)[uid]) return fail("You are not a member of this room.",403);
       row=await expireDrawingRound(row,env) || row;
       try { return json({room:publicRoom(row,uid)}); } catch(e) { return fail(e.message,403); }
     }
