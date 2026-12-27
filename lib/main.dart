@@ -615,7 +615,7 @@ class GameBoard extends StatelessWidget {
                 decoration:BoxDecoration(color:v[local]?purple:Colors.white24,borderRadius:BorderRadius.circular(4))))));
           }
           final owner=boxes[(r~/2)*8+c~/2];
-          return Container(margin:const EdgeInsets.all(0.8),decoration:BoxDecoration(color:owner=='Player 1'?pink.withOpacity(.55):owner=='Player 2'?purple.withOpacity(.55):Colors.transparent,borderRadius:BorderRadius.circular(2)));
+          return Container(margin:const EdgeInsets.all(0.8),decoration:BoxDecoration(color:owner=='Player 1'?pink.withOpacity(.82):owner=='Player 2'?purple.withOpacity(.82):Colors.transparent,borderRadius:BorderRadius.circular(2)));
         })))),
       ]);
     }
