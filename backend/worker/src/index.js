@@ -297,25 +297,18 @@ async function submitMove(roomCode, request, env, uid) {
     const horizontal=value<72, index=horizontal?value:value-72, edges=horizontal?state.h:state.v;
     if(edges[index]) reject("That line is already drawn.");
     edges[index]=true;
-    const candidates=[];
-    if(horizontal) {
-      const row=Math.floor(index/8), col=index%8;
-      if(row>0)candidates.push([row-1,col]);
-      if(row<8)candidates.push([row,col]);
-    } else {
-      const row=Math.floor(index/9), col=index%9;
-      if(col>0)candidates.push([row,col-1]);
-      if(col<8)candidates.push([row,col]);
-    }
+    // Recheck the entire board after every line. This avoids missing a
+    // completed box due to an edge-to-neighbour mapping error.
     let completed=0;
-    for(const [r,c] of candidates) {
-      const box=r*8+c;
-      if(state.boxes[box]) continue;
-      const top=r*8+c, bottom=(r+1)*8+c;
-      const left=72+r*9+c, right=left+1;
-      if(state.h[top] && state.h[bottom] && state.v[left] && state.v[right]) {
-        state.boxes[box]=players[uid];
-        completed++;
+    for(let r=0;r<8;r++) {
+      for(let c=0;c<8;c++) {
+        const box=r*8+c;
+        const top=r*8+c, bottom=(r+1)*8+c;
+        const left=72+r*9+c, right=left+1;
+        if(!state.boxes[box] && state.h[top] && state.h[bottom] && state.v[left] && state.v[right]) {
+          state.boxes[box]=players[uid];
+          completed++;
+        }
       }
     }
     state.scores ||= {};
