@@ -1,6 +1,6 @@
 # Yang 💞
 
-Flutter Android app for nine two-player online mini-games: Memory, XO, Hangman, Mastermind, Connect 4, Ludo, Battleship, Dots & Boxes, and Arabic Draw & Guess.
+Flutter Android app for eight two-player online mini-games: Memory, XO, Hangman, Mastermind, Connect 4, Ludo, Battleship, and Arabic Draw & Guess.
 
 ## Free-tier architecture
 
@@ -28,7 +28,7 @@ Free services have usage quotas and are not unlimited.
 
 For a brand-new database, run `backend/worker/schema.sql` once.
 
-For the existing database that started with the original five-game schema, run these migrations in order, once each:
+For the existing database that started with the original five-game schema, these historical migrations were applied in order:
 1. `backend/worker/migrations/0002_add_ludo_battleship_dots_boxes.sql`
 2. `backend/worker/migrations/0003_add_arabic_draw_guess.sql`
 
