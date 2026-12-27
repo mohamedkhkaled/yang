@@ -440,18 +440,32 @@ class _RoomScreenState extends State<RoomScreen> {
             style: const TextStyle(color: pink, fontSize: 18),
           ),
         ),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: Row(children: [
+          Expanded(child: Text(names[uid]?.toString() ?? 'You', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(color: pink, fontWeight: FontWeight.bold))),
+          const Icon(Icons.sports_esports_rounded, color: Colors.white54),
+          Expanded(child: Text(names[otherPlayer]?.toString() ?? 'Opponent', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(color: purple, fontWeight: FontWeight.bold))),
+        ])),
         if (data['game'] == 'Memory')
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text('Pairs: ${(state['scores'] as Map?)?[uid] ?? 0} • Opponent: ${(state['scores'] as Map?)?[otherPlayer] ?? 0}'),
           ),
         Expanded(
-          child: GameBoard(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xF02C2041), Color(0xF0161027)]),
+              borderRadius: BorderRadius.circular(28), border: Border.all(color: Colors.white24),
+              boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 18, offset: Offset(0, 8))],
+            ),
+            child: GameBoard(
             game: data['game'] as String,
             state: state,
             mark: isPlayerOne ? 'X' : 'O',
             enabled: !finished && data['status'] == 'playing' && (state['phase'] == 'setup' ? state['myChoice'] != true : turn == uid),
             onMove: move,
+          ),
           ),
         ),
         if (data['status'] == 'waiting') const Text('Waiting for opponent'),
@@ -532,7 +546,7 @@ class GameBoard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         itemCount: imageUrls.length * 2,
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8,
+          crossAxisCount: 3, crossAxisSpacing: 10, mainAxisSpacing: 10,
         ),
         itemBuilder: (_, i) {
           final visible = matched.contains(i) || open.contains(i);
@@ -568,9 +582,9 @@ class GameBoard extends StatelessWidget {
         children: [
           const Text('Guess their word', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
           const SizedBox(height: 20),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
             for (final ch in masked.split(''))
-              Container(width: 48, height: 60, alignment: Alignment.center,
+              Container(width: 42, height: 56, alignment: Alignment.center,
                 decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: purple)),
                 child: Text(ch == '_' ? '·' : ch, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold))),
           ]),
