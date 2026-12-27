@@ -710,54 +710,81 @@ class _BattleshipSetupState extends State<BattleshipSetup>{
   }
 }
 
+
 class LudoBoard extends StatelessWidget {
   final Map<String,dynamic> state;
   final bool enabled,playerOne;
   final void Function(String,dynamic) onMove;
   const LudoBoard({super.key,required this.state,required this.enabled,required this.onMove,required this.playerOne});
+  static const track=<List<int>>[
+    [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
+    [1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],
+    [8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],
+    [13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]
+  ];
   static const safe={0,8,13,21,26,34,39,47};
+  static const homesOne=[[2,2],[2,4],[4,2],[4,4]];
+  static const homesTwo=[[10,10],[10,12],[12,10],[12,12]];
+  static const laneOne=[[7,1],[7,2],[7,3],[7,4],[7,5],[7,7]];
+  static const laneTwo=[[7,13],[7,12],[7,11],[7,10],[7,9],[7,7]];
   @override Widget build(BuildContext context){
     final mine=List<int>.from(state['myTokens'] as List? ?? [-1,-1,-1,-1]);
     final theirs=List<int>.from(state['opponentTokens'] as List? ?? [-1,-1,-1,-1]);
     final dice=state['dice'] as int? ?? 0;
     final start=playerOne?0:26,enemyStart=playerOne?26:0;
     bool canMove(int p)=>p==-1?dice==6:p<57&&p+dice<=57;
+    final ownAt=<String,List<int>>{},enemyAt=<String,List<int>>{};
+    String key(List<int> cell)=>'${cell[0]},${cell[1]}';
+    for(var i=0;i<4;i++){
+      final p=mine[i];
+      final cell=p==-1?homesOne[i]:p<52?track[(start+p)%52]:laneOne[p-52];
+      (ownAt[key(cell)]??=[]).add(i);
+      final q=theirs[i];
+      final enemyCell=q==-1?homesTwo[i]:q<52?track[(enemyStart+q)%52]:laneTwo[q-52];
+      (enemyAt[key(enemyCell)]??=[]).add(i);
+    }
+    final trackKeys=track.map(key).toSet();
+    final laneOneKeys=laneOne.map(key).toSet(),laneTwoKeys=laneTwo.map(key).toSet();
     return Column(children:[
-      Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+      Padding(padding:const EdgeInsets.all(7),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
         Text('أنت • ${mine.where((p)=>p==57).length}/4',style:const TextStyle(color:pink,fontWeight:FontWeight.bold)),
-        Container(width:60,height:60,alignment:Alignment.center,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16)),child:Text(dice==0?'🎲':'$dice',style:const TextStyle(color:bg,fontSize:30,fontWeight:FontWeight.bold))),
+        Container(width:54,height:54,alignment:Alignment.center,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(14)),child:Text(dice==0?'🎲':'$dice',style:const TextStyle(color:bg,fontSize:28,fontWeight:FontWeight.bold))),
         Text('الخصم • ${theirs.where((p)=>p==57).length}/4',style:const TextStyle(color:purple,fontWeight:FontWeight.bold)),
       ])),
-      Expanded(child:Center(child:AspectRatio(aspectRatio:1,child:LayoutBuilder(builder:(context,c){
-        final side=c.maxWidth,center=side/2,radius=side*.39;
-        final points=List.generate(52,(i){final angle=-math.pi/2+2*math.pi*i/52;return Offset(center+radius*math.cos(angle),center+radius*math.sin(angle));});
-        final mineAt=<int,List<int>>{},enemyAt=<int,List<int>>{};
-        for(var i=0;i<4;i++){if(mine[i]>=0&&mine[i]<52){final k=(start+mine[i])%52;(mineAt[k]??=[]).add(i);}if(theirs[i]>=0&&theirs[i]<52){final k=(enemyStart+theirs[i])%52;(enemyAt[k]??=[]).add(i);}}
-        return Stack(children:[
-          Positioned.fill(child:CustomPaint(painter:_LudoPainter(points))),
-          for(var i=0;i<52;i++)Positioned(left:points[i].dx-10,top:points[i].dy-10,child:Container(width:20,height:20,alignment:Alignment.center,decoration:BoxDecoration(color:safe.contains(i)?const Color(0xFFFFD166):panel,shape:BoxShape.circle,border:Border.all(color:Colors.white38)),child:Text(mineAt.containsKey(i)?'●':enemyAt.containsKey(i)?'○':'',style:TextStyle(color:mineAt.containsKey(i)?pink:purple,fontSize:14)))),
-          Positioned(left:center-35,top:center-35,child:Container(width:70,height:70,alignment:Alignment.center,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:Colors.white24)),child:const Text('FINISH',style:TextStyle(fontWeight:FontWeight.bold)))),
-        ]);
-      })))),
-      Wrap(spacing:6,runSpacing:6,children:[for(var i=0;i<4;i++)ActionChip(
+      Expanded(child:Center(child:AspectRatio(aspectRatio:1,child:GridView.builder(
+        physics:const NeverScrollableScrollPhysics(),padding:const EdgeInsets.all(3),itemCount:225,
+        gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:15),
+        itemBuilder:(context,index){
+          final r=index~/15,c=index%15,k='$r,$c';
+          final onTrack=trackKeys.contains(k),isOneLane=laneOneKeys.contains(k),isTwoLane=laneTwoKeys.contains(k);
+          final inOneBase=r>=1&&r<=5&&c>=1&&c<=5,inTwoBase=r>=9&&r<=13&&c>=9&&c<=13;
+          final isCenter=r>=6&&r<=8&&c>=6&&c<=8;
+          Color color=Colors.transparent;
+          if(onTrack)color=safe.contains(track.indexWhere((cell)=>cell[0]==r&&cell[1]==c))?const Color(0xFFFFD166):panel;
+          if(isOneLane)color=pink.withOpacity(.45);
+          if(isTwoLane)color=purple.withOpacity(.45);
+          if(inOneBase)color=pink.withOpacity(.13);
+          if(inTwoBase)color=purple.withOpacity(.13);
+          if(isCenter)color=const Color(0xFF4A365E);
+          final own=ownAt[k]??[],enemy=enemyAt[k]??[];
+          final tokenWidgets=<Widget>[];
+          for(final t in own)tokenWidgets.add(Container(width:12,height:12,decoration:const BoxDecoration(color:pink,shape:BoxShape.circle,border:Border.fromBorderSide(BorderSide(color:Colors.white,width:1)))));
+          for(final t in enemy)tokenWidgets.add(Container(width:12,height:12,decoration:const BoxDecoration(color:purple,shape:BoxShape.circle,border:Border.fromBorderSide(BorderSide(color:Colors.white,width:1)))));
+          final ownToken=own.isNotEmpty?own.first:null;
+          return InkWell(
+            onTap:enabled&&dice>0&&ownToken!=null&&canMove(mine[ownToken])?()=>onMove('token',ownToken):null,
+            child:Container(margin:const EdgeInsets.all(.35),decoration:BoxDecoration(color:color,border:Border.all(color:onTrack||isOneLane||isTwoLane?Colors.white24:Colors.transparent,width:.4)),
+              child:tokenWidgets.isEmpty?((isCenter&&r==7&&c==7)?const Center(child:Icon(Icons.star,color:Colors.amber,size:18)):null):Center(child:Wrap(spacing:0,runSpacing:0,children:tokenWidgets.take(4).toList())));
+        },
+      )))),
+      Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Wrap(spacing:5,children:[for(var i=0;i<4;i++)ActionChip(
         backgroundColor:mine[i]==57?Colors.green:panel,
-        label:Text('قطعة ${i+1}: ${mine[i]==-1?'البيت':mine[i]==57?'وصلت':mine[i]+1}',style:const TextStyle(color:Colors.white)),
-        onPressed:enabled&&dice>0&&canMove(mine[i])?()=>onMove('token',i):null)]),
-      Padding(padding:const EdgeInsets.all(8),child:FilledButton.icon(onPressed:enabled&&dice==0?()=>onMove('roll',true):null,icon:const Icon(Icons.casino),label:const Text('ارمِ النرد'))),
-      const Text('تحتاج 6 للخروج • الخانات الذهبية آمنة • أكل قطعة الخصم يعيدها للبيت',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70,fontSize:12)),
+        label:Text('قطعة ${i+1} • ${mine[i]==-1?'البيت':mine[i]==57?'وصلت':mine[i]+1}',style:const TextStyle(color:Colors.white,fontSize:11)),
+        onPressed:enabled&&dice>0&&canMove(mine[i])?()=>onMove('token',i):null)])),
+      Padding(padding:const EdgeInsets.all(6),child:FilledButton.icon(onPressed:enabled&&dice==0?()=>onMove('roll',true):null,icon:const Icon(Icons.casino),label:const Text('ارمِ النرد'))),
+      const Text('6 لإخراج القطعة • الخانات الذهبية آمنة • أكل قطعة الخصم يعيدها للبيت',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70,fontSize:11)),
     ]);
   }
-}
-class _LudoPainter extends CustomPainter{
-  final List<Offset> points;
-  _LudoPainter(this.points);
-  @override void paint(Canvas canvas,Size size){
-    final p=Paint()..color=Colors.white30..style=PaintingStyle.stroke..strokeWidth=1.5;
-    final path=Path();
-    for(var i=0;i<points.length;i++){if(i==0)path.moveTo(points[i].dx,points[i].dy);else path.lineTo(points[i].dx,points[i].dy);}
-    path.close();canvas.drawPath(path,p);
-  }
-  @override bool shouldRepaint(covariant _LudoPainter old)=>false;
 }
 
 class DrawingBoard extends StatefulWidget {
