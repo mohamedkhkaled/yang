@@ -10,7 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 const bg = Color(0xFF100B20), panel = Color(0xFF211536), pink = Color(0xFFFF65B8), purple = Color(0xFFB58AFF);
-const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4', 'Ludo', 'Battleship', 'Dots & Boxes'];
+const games = ['Memory', 'XO', 'Hangman', 'Mastermind', 'Connect 4', 'Ludo', 'Battleship', 'Dots & Boxes', 'ارسم وخمّن'];
 
 // Replace these with the Cloudinary cloud name and unsigned upload preset.
 const cloudinaryCloudName = 'wqwqo4ro';
@@ -284,8 +284,9 @@ const gameColors = <List<Color>>[
   [Color(0xFF2E9B76), Color(0xFF185B57)],
   [Color(0xFF2878A8), Color(0xFF243D72)],
   [Color(0xFFB27643), Color(0xFF75417D)],
+  [Color(0xFFB33F86), Color(0xFF56318D)],
 ];
-const gameIcons = [Icons.style_rounded, Icons.close_rounded, Icons.text_fields_rounded, Icons.palette_rounded, Icons.grid_view_rounded, Icons.casino_rounded, Icons.directions_boat_rounded, Icons.grid_on_rounded];
+const gameIcons = [Icons.style_rounded, Icons.close_rounded, Icons.text_fields_rounded, Icons.palette_rounded, Icons.grid_view_rounded, Icons.casino_rounded, Icons.directions_boat_rounded, Icons.grid_on_rounded, Icons.brush_rounded];
 
 class GameTile extends StatefulWidget {
   final String game;
@@ -448,6 +449,7 @@ class _RoomScreenState extends State<RoomScreen> {
           const Icon(Icons.sports_esports_rounded, color: Colors.white54),
           Expanded(child: Text(names[otherPlayer]?.toString() ?? 'Opponent', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(color: purple, fontWeight: FontWeight.bold))),
         ])),
+        if (data['game'] == 'ارسم وخمّن') Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('النقاط: ${(state['scores'] as Map?)?[uid] ?? 0}  •  الخصم: ${(state['scores'] as Map?)?[otherPlayer] ?? 0}')),
         if (data['game'] == 'Memory')
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -466,7 +468,7 @@ class _RoomScreenState extends State<RoomScreen> {
             game: data['game'] as String,
             state: state,
             mark: isPlayerOne ? 'X' : 'O',
-            enabled: !finished && data['status'] == 'playing' && (state['phase'] == 'setup' ? state['myChoice'] != true : turn == uid),
+            enabled: !finished && data['status'] == 'playing' && (data['game'] == 'ارسم وخمّن' ? (state['phase'] == 'choose' ? state['isDrawer'] == true : (state['phase'] == 'draw' && (state['isDrawer'] == true || turn != uid))) : (state['phase'] == 'setup' ? state['myChoice'] != true : turn == uid)),
             onMove: move,
           ),
           ),
@@ -495,6 +497,7 @@ class GameBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (game == 'ارسم وخمّن') return DrawingBoard(state: state, enabled: enabled, onMove: onMove);
     if (game == 'XO') {
       final board = List<String>.from(state['board'] as List);
       return GridView.builder(
@@ -675,6 +678,77 @@ class GameBoard extends StatelessWidget {
   }
 }
 
+
+class DrawingBoard extends StatefulWidget {
+  final Map<String, dynamic> state;
+  final bool enabled;
+  final void Function(String, dynamic) onMove;
+  const DrawingBoard({super.key, required this.state, required this.enabled, required this.onMove});
+  @override
+  State<DrawingBoard> createState() => _DrawingBoardState();
+}
+class _DrawingBoardState extends State<DrawingBoard> {
+  final guess = TextEditingController();
+  List<Map<String,dynamic>> live = [];
+  String color = 'white';
+  static const colors = {'white':Colors.white,'pink':pink,'purple':purple,'yellow':Colors.yellow,'blue':Colors.lightBlue,'green':Colors.lightGreen};
+  @override
+  void dispose(){guess.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context) {
+    final drawer = widget.state['isDrawer'] == true;
+    final phase = widget.state['phase'];
+    final strokes = List<List<dynamic>>.from((widget.state['strokes'] as List? ?? []).map((s)=>List<dynamic>.from(s as List)));
+    if (phase == 'choose' && drawer) {
+      final options=List<String>.from(widget.state['myOptions'] as List? ?? []);
+      return Center(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[
+        const Icon(Icons.lightbulb_rounded,size:60,color:Colors.yellow),
+        const Text('اختار كلمة ترسمها',style:TextStyle(fontSize:24,fontWeight:FontWeight.bold)),
+        const SizedBox(height:18),
+        for(final word in options) Padding(padding:const EdgeInsets.only(bottom:10),child:SizedBox(width:double.infinity,child:FilledButton(onPressed:widget.enabled?()=>widget.onMove('choose',word):null,child:Text(word,style:const TextStyle(fontSize:19))))),
+      ])));
+    }
+    if (phase == 'choose') return const Center(child:Text('مستني الرسام يختار كلمة...'));
+    return Column(children:[
+      Padding(padding:const EdgeInsets.all(10),child:Text(drawer?'ارسم الكلمة: ${widget.state['myWord']??''}':'خمن الرسمة!',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold))),
+      Expanded(child:LayoutBuilder(builder:(context,box){
+        final size=Size(box.maxWidth,box.maxHeight);
+        return GestureDetector(
+          onPanStart:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);}:null,
+          onPanUpdate:drawer&&widget.enabled?(d){final p=d.localPosition;setState(()=>live=[...live,{'x':(p.dx/size.width).clamp(0.0,1.0),'y':(p.dy/size.height).clamp(0.0,1.0),'c':color,'w':4}]);}:null,
+          onPanEnd:drawer&&widget.enabled?(_){if(live.isNotEmpty)widget.onMove('stroke',live);setState(()=>live=[]);}:null,
+          child:CustomPaint(size:size,painter:_DrawingPainter(strokes,live),child:Container(color:const Color(0xFF171126),width:double.infinity)),
+        );
+      })),
+      if(drawer) Padding(padding:const EdgeInsets.all(8),child:Row(children:[
+        for(final entry in colors.entries) IconButton(onPressed:()=>setState(()=>color=entry.key),icon:Icon(Icons.circle,color:entry.value)),
+        IconButton(onPressed:widget.enabled?()=>widget.onMove('clear',true):null,icon:const Icon(Icons.delete_outline)),
+      ])) else Padding(padding:const EdgeInsets.all(10),child:Row(children:[
+        Expanded(child:TextField(controller:guess,decoration:const InputDecoration(hintText:'اكتب تخمينك',border:OutlineInputBorder()),onSubmitted:(_)=>_sendGuess())),
+        const SizedBox(width:8),FilledButton(onPressed:widget.enabled?_sendGuess:null,child:const Text('خمن')),
+      ])),
+    ]);
+  }
+  void _sendGuess(){final value=guess.text.trim();if(value.isNotEmpty){widget.onMove('guess',value);guess.clear();}}
+}
+class _DrawingPainter extends CustomPainter {
+  final List<List<dynamic>> strokes;
+  final List<Map<String,dynamic>> live;
+  _DrawingPainter(this.strokes,this.live);
+  static const palette={'pink':pink,'purple':purple,'white':Colors.white,'yellow':Colors.yellow,'blue':Colors.lightBlue,'green':Colors.lightGreen};
+  @override
+  void paint(Canvas canvas,Size size){
+    for(final stroke in [...strokes,if(live.isNotEmpty)live]) {
+      final points=stroke.map((p)=>Map<String,dynamic>.from(p as Map)).toList();
+      if(points.isEmpty)continue;
+      final paint=Paint()..color=palette[points.first['c']]??Colors.white..strokeWidth=(points.first['w'] as num).toDouble()..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+      if(points.length==1){final p=points.first;canvas.drawCircle(Offset((p['x'] as num)*size.width,(p['y'] as num)*size.height),paint.strokeWidth/2,paint..style=PaintingStyle.fill);}
+      else {final path=Path()..moveTo((points.first['x'] as num)*size.width,(points.first['y'] as num)*size.height);for(final p in points.skip(1)){path.lineTo((p['x'] as num)*size.width,(p['y'] as num)*size.height);}canvas.drawPath(path,paint);}
+    }
+  }
+  @override bool shouldRepaint(covariant _DrawingPainter old)=>true;
+}
+
 class _MastermindBoard extends StatefulWidget {
   final bool enabled;
   final bool setup;
@@ -828,6 +902,7 @@ class GameIllustration extends StatelessWidget {
     if (game == 'Dots & Boxes') {
       return SizedBox(width:90,height:76,child:Center(child:Icon(Icons.grid_4x4_rounded,size:68,color:Colors.white)));
     }
+    if (game == 'ارسم وخمّن') return SizedBox(width:90,height:76,child:Center(child:Icon(Icons.brush_rounded,size:68,color:Colors.white)));
     if (game == 'Mastermind') {
       const colors = [
         Color(0xFFFFCE56),
