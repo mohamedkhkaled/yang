@@ -11,9 +11,21 @@ dependencies:
   firebase_auth: ^5.7.0
   image_picker: ^1.1.2
   http: ^1.2.2
+  shared_preferences: ^2.3.5
+  audioplayers: ^6.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.3
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/VEGA_1798222876760.jpg
+    - assets/images/IMG-20261024-WA0032.jpg
+    - assets/music/
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/images/IMG-20261024-WA0032.jpg
