@@ -410,11 +410,15 @@ async function uploadMusic(request, env, uid, url) {
   }
   const signed = await signFilestackPolicy(env, {
     expiry: Math.floor(Date.now() / 1000) + 300,
-    call: ["pick", "store"],
+    call: ["store"],
     maxSize: 20 * 1024 * 1024
   });
   const params = new URLSearchParams({
-    key: FILESTACK_API_KEY, policy: signed.policy, signature: signed.signature
+    key: FILESTACK_API_KEY,
+    policy: signed.policy,
+    signature: signed.signature,
+    filename,
+    mimetype
   });
   const response = await fetch("https://www.filestackapi.com/api/store/S3?" + params.toString(), {
     method: "POST",
