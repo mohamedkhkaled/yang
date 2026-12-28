@@ -481,7 +481,10 @@ async function deleteMusic(trackId, env) {
     key: FILESTACK_API_KEY, policy: signed.policy, signature: signed.signature
   });
   const response = await fetch("https://www.filestackapi.com/api/file/" + track.handle + "?" + params.toString(), { method: "DELETE" });
-  if (!response.ok) return fail("Filestack could not delete this song.",502);
+  if (!response.ok) {
+    const details = (await response.text()).replace(/\\s+/g, " ").slice(0, 500);
+    return fail("Filestack delete failed (" + response.status + "): " + (details || "No response details."), 502);
+  }
   await env.DB.prepare("DELETE FROM music_tracks WHERE id=?").bind(trackId).run();
   return json({ ok: true });
 }
