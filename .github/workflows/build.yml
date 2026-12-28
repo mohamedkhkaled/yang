@@ -39,6 +39,22 @@ jobs:
           mkdir -p android
           cp -R /tmp/yang_android/android/. android/
 
+      - name: Set Android compile SDK
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          app = Path("android/app/build.gradle")
+          if not app.exists():
+              app = Path("android/app/build.gradle.kts")
+          content = app.read_text()
+          content, count = re.subn(r'(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?)(?:flutter\\.compileSdkVersion|[0-9]+)', r'\\g<1>36', content, count=1)
+          if count != 1:
+              raise SystemExit("Could not locate Android compileSdk setting")
+          app.write_text(content)
+          PY
+
       - name: Configure Google Services plugin
         shell: bash
         run: |
