@@ -92,22 +92,13 @@ final music = AudioPlayer();
 late SharedPreferences prefs;
 String playerName = '';
 double volume = 0.35;
-int trackIndex = 0;
 bool muted = false;
-final playlist = <String>["music/song_01.mp3","music/song_02.mp3","music/song_03.mp3","music/song_04.mp3","music/song_05.mp3","music/song_06.mp3"];
-const trackTitles = <String>['القصة واللي كان','Always Remember Us This Way','عايزاني أقول إيه','Until I Found You','حقك عليا','ولا عاش ولا كان'];
-Future<void> playTrack(int index) async {
-  trackIndex = index % playlist.length;
-  try { await music.play(AssetSource(playlist[trackIndex]), volume: muted ? 0 : volume); } catch (_) {}
-}
 Future<void> initPreferences() async {
   prefs = await SharedPreferences.getInstance();
   playerName = prefs.getString('playerName') ?? '';
   volume = prefs.getDouble('volume') ?? 0.35;
   muted = prefs.getBool('muted') ?? false;
-  trackIndex = (prefs.getInt('trackIndex') ?? 0) % playlist.length;
-  music.onPlayerComplete.listen((_) { playTrack((trackIndex + 1) % playlist.length); });
-  await playTrack(trackIndex);
+  await music.setVolume(muted ? 0 : volume);
 }
 Future<void> showSettings(BuildContext context, {bool first = false}) async {
   final controller = TextEditingController(text: playerName);
@@ -122,9 +113,7 @@ Future<void> showSettings(BuildContext context, {bool first = false}) async {
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Mute music'), value: muted,
               onChanged: (v) { setLocal(() => muted = v); prefs.setBool('muted', v); music.setVolume(v ? 0 : volume); }),
             Slider(value: volume, onChanged: (v) { setLocal(() => volume = v); prefs.setDouble('volume', v); music.setVolume(muted ? 0 : v); }),
-            DropdownButton<int>(isExpanded: true, value: trackIndex,
-              items: [for (int i = 0; i < playlist.length; i++) DropdownMenuItem(value: i, child: Text(trackTitles[i], overflow: TextOverflow.ellipsis))],
-              onChanged: (v) { if (v != null) { playTrack(v); prefs.setInt('trackIndex', v); setLocal(() {}); } }),
+            const ListTile(contentPadding: EdgeInsets.zero, title: Text('Music is now played from the room server library.')),
           ],
         ])),
         actions: [FilledButton(onPressed: () async {
