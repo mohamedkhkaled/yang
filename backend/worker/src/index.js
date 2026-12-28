@@ -486,6 +486,52 @@ async function deleteMusic(trackId, env) {
   return json({ ok: true });
 }
 
+
+async function roomMusic(roomCode, request, env, uid) {
+  await ensureMusicTable(env.DB);
+  const row = await roomFor(env.DB, roomCode);
+  if (!row) return fail("Room not found.", 404);
+  const players = JSON.parse(row.players);
+  if (!players[uid]) return fail("You are not a member of this room.", 403);
+  const body = await request.json().catch(() => ({}));
+  const state = JSON.parse(row.public_state);
+  const now = Date.now();
+  let musicState = state.music && typeof state.music === "object" ? state.music : null;
+  const action = body.action;
+
+  if (action === "ensure") {
+    if (!musicState || !musicState.trackId) {
+      const first = await env.DB.prepare("SELECT id FROM music_tracks ORDER BY created_at ASC, id ASC LIMIT 1").first();
+      if (!first) return json({ music: null });
+      musicState = { trackId: first.id, status: "playing", positionMs: 0, startedAt: now, revision: 1, updatedBy: uid };
+    } else {
+      return json({ music: musicState });
+    }
+  } else {
+    if (!musicState) return fail("Music has not started yet.", 409);
+    if (action === "play") {
+      const trackId = Number(body.trackId || musicState.trackId);
+      const track = await env.DB.prepare("SELECT id FROM music_tracks WHERE id=?").bind(trackId).first();
+      if (!track) return fail("Song not found.", 404);
+      musicState = { ...musicState, trackId, status: "playing", positionMs: Math.max(0, Number(body.positionMs) || 0), startedAt: now, revision: (musicState.revision || 0) + 1, updatedBy: uid };
+    } else if (action === "pause") {
+      const positionMs = musicState.status === "playing" ? Math.max(0, (Number(musicState.positionMs) || 0) + now - (Number(musicState.startedAt) || now)) : Math.max(0, Number(musicState.positionMs) || 0);
+      musicState = { ...musicState, status: "paused", positionMs, startedAt: null, revision: (musicState.revision || 0) + 1, updatedBy: uid };
+    } else if (action === "seek") {
+      const positionMs = Math.max(0, Math.min(24 * 60 * 60 * 1000, Number(body.positionMs) || 0));
+      musicState = { ...musicState, positionMs, startedAt: musicState.status === "playing" ? now : null, revision: (musicState.revision || 0) + 1, updatedBy: uid };
+    } else {
+      return fail("Invalid music action.");
+    }
+  }
+
+  state.music = musicState;
+  const result = await env.DB.prepare("UPDATE rooms SET public_state=?,updated_at=?,version=version+1 WHERE code=? AND version=?")
+    .bind(JSON.stringify(state), now, roomCode, row.version).run();
+  if (!result.meta.changes) return fail("Room changed. Please retry.", 409);
+  return json({ music: musicState });
+}
+
 async function handle(request, env) {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,OPTIONS"}});
   let uid;
@@ -498,6 +544,8 @@ async function handle(request, env) {
     if(request.method==="POST"&&path==="/music") return await registerMusic(request,env,uid);
     let musicMatch=path.match(/^\/music\/(\d+)\/delete$/);
     if(request.method==="POST"&&musicMatch) return await deleteMusic(Number(musicMatch[1]),env);
+    let roomMusicMatch=path.match(/^\/rooms\/([A-HJ-NP-Z2-9]{6})\/music$/);
+    if(request.method==="POST"&&roomMusicMatch) return await roomMusic(roomMusicMatch[1],request,env,uid);
     if(request.method==="POST"&&path==="/rooms") return await createRoom(request,env,uid);
     let match=path.match(/^\/rooms\/([A-HJ-NP-Z2-9]{6})$/);
     if(request.method==="GET"&&match) {
