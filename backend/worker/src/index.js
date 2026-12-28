@@ -422,8 +422,15 @@ async function uploadMusic(request, env, uid, url) {
     body: bytes
   });
   if (!response.ok) return fail("Filestack upload failed (" + response.status + ").", 502);
+  const responseText = await response.text();
   let uploaded;
-  try { uploaded = await response.json(); } catch (_) { return fail("Filestack returned an invalid response.", 502); }
+  try {
+    uploaded = JSON.parse(responseText);
+  } catch (_) {
+    const contentType = response.headers.get("content-type") || "unknown";
+    const diagnostic = responseText.replace(/\\s+/g, " ").slice(0, 300);
+    return fail("Filestack returned a non-JSON response. Content-Type: " + contentType + ". Response: " + diagnostic, 502);
+  }
   const returnedUrl = typeof uploaded.url === "string" ? uploaded.url : null;
   const handle = typeof uploaded.handle === "string" ? uploaded.handle :
     (returnedUrl ? new URL(returnedUrl).pathname.split("/").filter(Boolean).pop() : null);
