@@ -72,10 +72,15 @@ Future<void> uploadMusicBytes(Uint8List bytes, String filename, String title, St
     throw Exception('The audio file must be smaller than 20 MB.');
   }
   final policy = await callApi('POST', '/music/policy');
-  final key = Uri.encodeQueryComponent(policy['apiKey'] as String);
-  final signedPolicy = Uri.encodeQueryComponent(policy['policy'] as String);
-  final signature = Uri.encodeQueryComponent(policy['signature'] as String);
-  final uploadUri = Uri.parse('https://www.filestackapi.com/api/store/S3?key=$key&policy=$signedPolicy&signature=$signature');
+  final uploadUri = Uri.https(
+    'www.filestackapi.com',
+    '/api/store/S3',
+    {
+      'key': policy['apiKey'] as String,
+      'policy': policy['policy'] as String,
+      'signature': policy['signature'] as String,
+    },
+  );
   final response = await http.post(uploadUri, headers: {'Content-Type': mimetype}, body: bytes);
   if (response.statusCode < 200 || response.statusCode >= 300) {
     throw Exception('Filestack upload failed (${response.statusCode}).');
