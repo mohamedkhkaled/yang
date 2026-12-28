@@ -418,7 +418,7 @@ class _MusicScreenState extends State<MusicScreen> {
     final mime = ext == 'mp3' ? 'audio/mpeg' : ext == 'm4a' ? 'audio/mp4' : 'audio/$ext';
     setState(() => busy = true);
     try {
-      await uploadMusicBytes(bytes, file.name, file.name.replaceAll(RegExp(r'\\.[^.]+$'), ''), mime);
+      await uploadMusicBytes(bytes, file.name, file.name.replaceAll(RegExp(r'\.[^.]+$'), ''), mime);
       await loadTracks();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Song uploaded for everyone.')));
     } catch (e) {
