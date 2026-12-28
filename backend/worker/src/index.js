@@ -361,7 +361,7 @@ async function signFilestackPolicy(env, policy) {
     throw new Error("Filestack is not fully configured on the server.");
   }
   const encoded = btoa(JSON.stringify(policy))
-    .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    .replace(/\+/g, "-").replace(/\//g, "_");
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(env.FILESTACK_APP_SECRET),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
