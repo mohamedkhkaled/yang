@@ -509,6 +509,8 @@ class _RoomScreenState extends State<RoomScreen> {
   Map<String, dynamic>? room;
   String? error;
   Timer? poller;
+  Timer? musicLibraryPoller;
+  bool checkingMusicLibrary = false;
   bool loading = true;
   bool refreshing = false;
   List<Map<String, dynamic>> roomTracks = [];
@@ -523,6 +525,7 @@ class _RoomScreenState extends State<RoomScreen> {
     super.initState();
     refresh();
     initializeRoomMusic();
+    musicLibraryPoller = Timer.periodic(const Duration(seconds: 5), (_) => checkMusicLibrary());
     completionSubscription = music.onPlayerComplete.listen((_) {
       if (mounted && roomTracks.isNotEmpty) roomMusicAction('next');
     });
@@ -532,21 +535,37 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void dispose() {
     poller?.cancel();
+    musicLibraryPoller?.cancel();
     completionSubscription?.cancel();
     music.stop();
     super.dispose();
   }
 
   Future<void> initializeRoomMusic() async {
+    await checkMusicLibrary(showErrors: true);
+  }
+
+  Future<void> checkMusicLibrary({bool showErrors = false}) async {
+    if (checkingMusicLibrary || !mounted) return;
+    checkingMusicLibrary = true;
     try {
       final result = await callApi('GET', '/music');
-      roomTracks = (result['tracks'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      if (roomTracks.isNotEmpty) {
+      final tracks = (result['tracks'] as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      final wasEmpty = roomTracks.isEmpty;
+      roomTracks = tracks;
+      if (mounted) setState(() {});
+      if (wasEmpty && roomTracks.isNotEmpty) {
         await callApi('POST', '/rooms/${widget.code}/music', {'action': 'ensure'});
+        await refresh();
       }
-      await refresh();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Music: $e')));
+      if (showErrors && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Music: $e')));
+      }
+    } finally {
+      checkingMusicLibrary = false;
     }
   }
 
