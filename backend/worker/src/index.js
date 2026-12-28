@@ -359,8 +359,8 @@ async function signFilestackPolicy(env, policy) {
   if (!env.FILESTACK_APP_SECRET || !env.FILESTACK_API_KEY) {
     throw new Error("Filestack is not fully configured on the server.");
   }
-  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(policy))))
-    .replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  const encoded = btoa(JSON.stringify(policy))
+    .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(env.FILESTACK_APP_SECRET),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
@@ -408,7 +408,7 @@ async function registerMusic(request, env, uid) {
   const size = Number(body.size);
   if (!/^[A-Za-z0-9_-]{10,80}$/.test(handle) || !title || !filename ||
       !Number.isInteger(size) || size < 1 || size > 20 * 1024 * 1024 ||
-      !(mimetype.startsWith("audio/") || /\\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(filename))) {
+      !(mimetype.startsWith("audio/") || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(filename))) {
     return fail("Invalid audio file details.");
   }
   try {
@@ -446,7 +446,7 @@ async function handle(request, env) {
     if(request.method==="GET"&&path==="/music") return await listMusic(env);
     if(request.method==="POST"&&path==="/music/policy") return await musicUploadPolicy(env);
     if(request.method==="POST"&&path==="/music") return await registerMusic(request,env,uid);
-    let musicMatch=path.match(/^\\/music\\/(\\d+)\\/delete$/);
+    let musicMatch=path.match(/^\/music\/(\d+)\/delete$/);
     if(request.method==="POST"&&musicMatch) return await deleteMusic(Number(musicMatch[1]),env);
     if(request.method==="POST"&&path==="/rooms") return await createRoom(request,env,uid);
     let match=path.match(/^\/rooms\/([A-HJ-NP-Z2-9]{6})$/);
