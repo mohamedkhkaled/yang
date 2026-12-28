@@ -566,7 +566,7 @@ class _RoomScreenState extends State<RoomScreen> {
     try {
       if (changed) {
         await music.play(UrlSource(track['url'] as String), volume: muted ? 0 : volume);
-        await music.seek(Duration(milliseconds: targetPosition.clamp(0, 24 * 60 * 60 * 1000)));
+        await music.seek(Duration(milliseconds: targetPosition.clamp(0, 24 * 60 * 60 * 1000).toInt()));
         if (status != 'playing') await music.pause();
         appliedMusicTrackId = trackId;
         appliedMusicRevision = revision;
@@ -673,7 +673,7 @@ class _RoomScreenState extends State<RoomScreen> {
         const SizedBox(width: 6),
         Expanded(child: Text(currentTrack?['title']?.toString() ?? 'Music', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
         IconButton(visualDensity: VisualDensity.compact, onPressed: roomMusicBusy ? null : () => skipRoomTrack(-1), icon: const Icon(Icons.skip_previous_rounded)),
-        IconButton(visualDensity: VisualDensity.compact, onPressed: roomMusicBusy || currentId == null ? null : () => roomMusicAction(isPlaying ? 'pause' : 'play', trackId: currentId), icon: Icon(isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled, color: pink)),
+        IconButton(visualDensity: VisualDensity.compact, onPressed: roomMusicBusy || currentId == null ? null : () => roomMusicAction(isPlaying ? 'pause' : 'resume', trackId: currentId), icon: Icon(isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled, color: pink)),
         IconButton(visualDensity: VisualDensity.compact, onPressed: roomMusicBusy ? null : () => skipRoomTrack(1), icon: const Icon(Icons.skip_next_rounded)),
       ]),
     );
