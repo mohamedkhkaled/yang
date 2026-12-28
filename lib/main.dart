@@ -416,7 +416,7 @@ class _MusicScreenState extends State<MusicScreen> {
     }
     setState(() => busy = true);
     try {
-      await uploadMusicBytes(bytes, file.name, file.name.replaceAll(RegExp(r'\\.[^.]+
+      await uploadMusicBytes(bytes, file.name, file.name.replaceAll(RegExp(r'\.[^.]+$'), ''), file.extension == 'mp3' ? 'audio/mpeg' : 'audio/' + (file.extension ?? 'mpeg'));
   final String code;
   const RoomScreen({super.key, required this.code});
 
