@@ -106,6 +106,25 @@ jobs:
       - name: Install packages
         run: flutter pub get
 
+      - name: Set file_picker compile SDK
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          roots = [Path.home() / ".pub-cache" / "hosted" / "pub.dev", Path.home() / ".pub-cache" / "hosted" / "pub.dartlang.org"]
+          matches = [p for root in roots if root.exists() for p in root.glob("file_picker-*/android/build.gradle")]
+          if not matches:
+              raise SystemExit("file_picker Android Gradle file was not found")
+          for path in matches:
+              content = path.read_text()
+              content, count = re.subn(r'(?m)^(\\s*compileSdk(?:Version)?\\s+)(?:flutter\\.compileSdkVersion|[0-9]+)', r'\\g<1>36', content, count=1)
+              if count != 1:
+                  raise SystemExit(f"Could not update compileSdk in {path}")
+              path.write_text(content)
+          print("Updated file_picker compileSdk to 36")
+          PY
+
       - name: Generate Yang launcher icon
         run: dart run flutter_launcher_icons
 
