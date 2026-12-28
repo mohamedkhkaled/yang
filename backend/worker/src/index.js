@@ -375,7 +375,7 @@ async function ensureMusicTable(db) {
 }
 async function listMusic(env) {
   await ensureMusicTable(env.DB);
-  const { results } = await env.DB.prepare("SELECT id,handle,title,filename,mimetype,size,created_at FROM music_tracks ORDER BY created_at DESC").all();
+  const { results } = await env.DB.prepare("SELECT id,handle,title,filename,mimetype,size,created_at FROM music_tracks ORDER BY created_at ASC, id ASC").all();
   const tracks = [];
   for (const track of results || []) {
     const signed = await signFilestackPolicy(env, {
@@ -520,6 +520,15 @@ async function roomMusic(roomCode, request, env, uid) {
     } else if (action === "pause") {
       const positionMs = musicState.status === "playing" ? Math.max(0, (Number(musicState.positionMs) || 0) + now - (Number(musicState.startedAt) || now)) : Math.max(0, Number(musicState.positionMs) || 0);
       musicState = { ...musicState, status: "paused", positionMs, startedAt: null, revision: (musicState.revision || 0) + 1, updatedBy: uid };
+    } else if (action === "next" || action === "previous") {
+      const { results } = await env.DB.prepare("SELECT id FROM music_tracks ORDER BY created_at ASC, id ASC").all();
+      const ids = (results || []).map(track => track.id);
+      if (!ids.length) return fail("No songs in the library.", 404);
+      const currentIndex = ids.indexOf(Number(musicState.trackId));
+      const baseIndex = currentIndex < 0 ? 0 : currentIndex;
+      const offset = action === "next" ? 1 : -1;
+      const nextIndex = (baseIndex + offset + ids.length) % ids.length;
+      musicState = { ...musicState, trackId: ids[nextIndex], status: "playing", positionMs: 0, startedAt: now, revision: (musicState.revision || 0) + 1, updatedBy: uid };
     } else if (action === "seek") {
       const positionMs = Math.max(0, Math.min(24 * 60 * 60 * 1000, Number(body.positionMs) || 0));
       musicState = { ...musicState, positionMs, startedAt: musicState.status === "playing" ? now : null, revision: (musicState.revision || 0) + 1, updatedBy: uid };
