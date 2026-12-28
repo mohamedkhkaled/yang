@@ -516,18 +516,23 @@ class _RoomScreenState extends State<RoomScreen> {
   int? appliedMusicRevision;
   String? appliedMusicStatus;
   bool roomMusicBusy = false;
+  StreamSubscription<void>? completionSubscription;
 
   @override
   void initState() {
     super.initState();
     refresh();
     initializeRoomMusic();
+    completionSubscription = music.onPlayerComplete.listen((_) {
+      if (mounted && roomTracks.isNotEmpty) roomMusicAction('next');
+    });
     poller = Timer.periodic(const Duration(seconds: 1), (_) => refresh());
   }
 
   @override
   void dispose() {
     poller?.cancel();
+    completionSubscription?.cancel();
     music.stop();
     super.dispose();
   }
@@ -601,12 +606,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Future<void> skipRoomTrack(int direction) async {
     if (roomTracks.isEmpty) return;
-    final current = (room?['publicState'] as Map?)?['music'];
-    final currentId = (current is Map ? (current['trackId'] as num?)?.toInt() : null);
-    var index = roomTracks.indexWhere((t) => (t['id'] as num?)?.toInt() == currentId);
-    if (index < 0) index = 0;
-    final next = (index + direction + roomTracks.length) % roomTracks.length;
-    await roomMusicAction('play', trackId: (roomTracks[next]['id'] as num).toInt());
+    await roomMusicAction(direction > 0 ? 'next' : 'previous');
   }
 
   Future<void> refresh() async {
