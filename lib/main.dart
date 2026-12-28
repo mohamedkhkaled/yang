@@ -1203,25 +1203,6 @@ class GameIllustration extends StatelessWidget {
     }
   }
 
-  Future<void> importBundledSongs() async {
-    setState(() => busy = true);
-    int added = 0;
-    try {
-      for (int i = 0; i < playlist.length; i++) {
-        final filename = 'song_${(i + 1).toString().padLeft(2, '0')}.mp3';
-        final data = await rootBundle.load('assets/music/$filename');
-        await uploadMusicBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), filename, trackTitles[i], 'audio/mpeg');
-        added++;
-      }
-      await loadTracks();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Uploaded $added built-in songs.')));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Imported $added songs. ${e.toString()}')));
-      await loadTracks();
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
 
   Future<void> playSong(Map<String, dynamic> track) async {
     try {
@@ -1265,14 +1246,8 @@ class GameIllustration extends StatelessWidget {
           icon: const Icon(Icons.upload_file_rounded),
           label: const Text('Upload a song'),
         )),
-        const SizedBox(height: 8),
-        SizedBox(width: double.infinity, child: OutlinedButton.icon(
-          onPressed: busy ? null : importBundledSongs,
-          icon: const Icon(Icons.library_music_rounded),
-          label: const Text('Upload the 6 songs included with Yang'),
-        )),
         const SizedBox(height: 6),
-        const Text('MP3, M4A, AAC, WAV, OGG or FLAC • Max 20 MB per file', style: TextStyle(color: Colors.white60, fontSize: 12)),
+        const Text('Upload only audio you own or have permission to share • Max 20 MB', style: TextStyle(color: Colors.white60, fontSize: 12)),
       ])),
       if (busy) const LinearProgressIndicator(),
       Expanded(child: loading
