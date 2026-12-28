@@ -511,18 +511,102 @@ class _RoomScreenState extends State<RoomScreen> {
   Timer? poller;
   bool loading = true;
   bool refreshing = false;
+  List<Map<String, dynamic>> roomTracks = [];
+  int? appliedMusicTrackId;
+  int? appliedMusicRevision;
+  String? appliedMusicStatus;
+  bool roomMusicBusy = false;
 
   @override
   void initState() {
     super.initState();
     refresh();
+    initializeRoomMusic();
     poller = Timer.periodic(const Duration(seconds: 1), (_) => refresh());
   }
 
   @override
   void dispose() {
     poller?.cancel();
+    music.stop();
     super.dispose();
+  }
+
+  Future<void> initializeRoomMusic() async {
+    try {
+      final result = await callApi('GET', '/music');
+      roomTracks = (result['tracks'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      if (roomTracks.isNotEmpty) {
+        await callApi('POST', '/rooms/${widget.code}/music', {'action': 'ensure'});
+      }
+      await refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Music: $e')));
+    }
+  }
+
+  Future<void> syncRoomMusic(dynamic value) async {
+    if (value is! Map || roomTracks.isEmpty) return;
+    final remote = Map<String, dynamic>.from(value);
+    final trackId = (remote['trackId'] as num?)?.toInt();
+    if (trackId == null) return;
+    Map<String, dynamic>? track;
+    for (final item in roomTracks) {
+      if ((item['id'] as num?)?.toInt() == trackId) { track = item; break; }
+    }
+    if (track == null) return;
+    final status = remote['status']?.toString() ?? 'paused';
+    final revision = (remote['revision'] as num?)?.toInt() ?? 0;
+    final startedAt = (remote['startedAt'] as num?)?.toInt();
+    final basePosition = (remote['positionMs'] as num?)?.toInt() ?? 0;
+    final targetPosition = status == 'playing' && startedAt != null
+        ? basePosition + DateTime.now().millisecondsSinceEpoch - startedAt
+        : basePosition;
+    final changed = appliedMusicTrackId != trackId || appliedMusicRevision != revision || appliedMusicStatus != status;
+    try {
+      if (changed) {
+        await music.play(UrlSource(track['url'] as String), volume: muted ? 0 : volume);
+        await music.seek(Duration(milliseconds: targetPosition.clamp(0, 24 * 60 * 60 * 1000)));
+        if (status != 'playing') await music.pause();
+        appliedMusicTrackId = trackId;
+        appliedMusicRevision = revision;
+        appliedMusicStatus = status;
+      } else if (status == 'playing') {
+        final currentPosition = await music.getCurrentPosition();
+        if (currentPosition != null && (currentPosition.inMilliseconds - targetPosition).abs() > 1800) {
+          await music.seek(Duration(milliseconds: targetPosition.clamp(0, 24 * 60 * 60 * 1000)));
+        }
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not sync music: $e')));
+    }
+  }
+
+  Future<void> roomMusicAction(String action, {int? trackId}) async {
+    if (roomMusicBusy) return;
+    setState(() => roomMusicBusy = true);
+    try {
+      await callApi('POST', '/rooms/${widget.code}/music', {
+        'action': action,
+        if (trackId != null) 'trackId': trackId,
+        'positionMs': 0,
+      });
+      await refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      if (mounted) setState(() => roomMusicBusy = false);
+    }
+  }
+
+  Future<void> skipRoomTrack(int direction) async {
+    if (roomTracks.isEmpty) return;
+    final current = (room?['publicState'] as Map?)?['music'];
+    final currentId = (current is Map ? (current['trackId'] as num?)?.toInt() : null);
+    var index = roomTracks.indexWhere((t) => (t['id'] as num?)?.toInt() == currentId);
+    if (index < 0) index = 0;
+    final next = (index + direction + roomTracks.length) % roomTracks.length;
+    await roomMusicAction('play', trackId: (roomTracks[next]['id'] as num).toInt());
   }
 
   Future<void> refresh() async {
@@ -531,11 +615,14 @@ class _RoomScreenState extends State<RoomScreen> {
     try {
       final result = await callApi('GET', '/rooms/${widget.code}');
       if (!mounted) return;
+      final updatedRoom = Map<String, dynamic>.from(result['room'] as Map);
       setState(() {
-        room = Map<String, dynamic>.from(result['room'] as Map);
+        room = updatedRoom;
         error = null;
         loading = false;
       });
+      final publicState = Map<String, dynamic>.from((updatedRoom['publicState'] as Map?) ?? {});
+      await syncRoomMusic(publicState['music']);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -569,6 +656,26 @@ class _RoomScreenState extends State<RoomScreen> {
               : current == null
                   ? const Center(child: Text('Room closed'))
                   : _buildRoom(current),
+    );
+  }
+
+  Widget _roomMusicControls(Map<String, dynamic> state) {
+    final remote = state['music'] is Map ? Map<String, dynamic>.from(state['music'] as Map) : <String, dynamic>{};
+    final currentId = (remote['trackId'] as num?)?.toInt();
+    final currentTrack = roomTracks.where((t) => (t['id'] as num?)?.toInt() == currentId).firstOrNull;
+    final isPlaying = remote['status'] == 'playing';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white12)),
+      child: Row(children: [
+        const Icon(Icons.music_note_rounded, color: pink),
+        const SizedBox(width: 6),
+        Expanded(child: Text(currentTrack?['title']?.toString() ?? 'Music', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+        IconButton(visualDensity: VisualDensity.compact, onPressed: roomMusicBusy ? null : () => skipRoomTrack(-1), icon: const Icon(Icons.skip_previous_rounded)),
+        IconButton(visualDensity: VisualDensity.compact, onPressed: roomMusicBusy || currentId == null ? null : () => roomMusicAction(isPlaying ? 'pause' : 'play', trackId: currentId), icon: Icon(isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled, color: pink)),
+        IconButton(visualDensity: VisualDensity.compact, onPressed: roomMusicBusy ? null : () => skipRoomTrack(1), icon: const Icon(Icons.skip_next_rounded)),
+      ]),
     );
   }
 
@@ -608,6 +715,7 @@ class _RoomScreenState extends State<RoomScreen> {
           const Icon(Icons.sports_esports_rounded, color: Colors.white54),
           Expanded(child: Text(names[otherPlayer]?.toString() ?? 'Opponent', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(color: purple, fontWeight: FontWeight.bold))),
         ])),
+        if (roomTracks.isNotEmpty) _roomMusicControls(state),
         if (data['game'] == 'ارسم وخمّن') Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('النقاط: ${(state['scores'] as Map?)?[uid] ?? 0}  •  الخصم: ${(state['scores'] as Map?)?[otherPlayer] ?? 0}')),
         if (data['game'] == 'Memory')
           Padding(
