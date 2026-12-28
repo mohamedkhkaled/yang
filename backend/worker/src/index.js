@@ -354,12 +354,100 @@ async function submitMove(roomCode, request, env, uid) {
   if(!result.meta.changes) return fail("The room changed. Refresh and try again.",409);
   return json({ok:true});
 }
+
+async function signFilestackPolicy(env, policy) {
+  if (!env.FILESTACK_APP_SECRET || !env.FILESTACK_API_KEY) {
+    throw new Error("Filestack is not fully configured on the server.");
+  }
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(policy))))
+    .replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(env.FILESTACK_APP_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(encoded)));
+  const signature = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
+  return { policy: encoded, signature };
+}
+async function ensureMusicTable(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS music_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, handle TEXT NOT NULL UNIQUE, title TEXT NOT NULL, filename TEXT NOT NULL, mimetype TEXT NOT NULL, size INTEGER NOT NULL, uploaded_by TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
+}
+async function listMusic(env) {
+  await ensureMusicTable(env.DB);
+  const { results } = await env.DB.prepare("SELECT id,handle,title,filename,mimetype,size,created_at FROM music_tracks ORDER BY created_at DESC").all();
+  const tracks = [];
+  for (const track of results || []) {
+    const signed = await signFilestackPolicy(env, {
+      expiry: Math.floor(Date.now() / 1000) + 3600,
+      call: ["read"],
+      handle: track.handle
+    });
+    tracks.push({
+      id: track.id, title: track.title, filename: track.filename,
+      mimetype: track.mimetype, size: track.size, createdAt: track.created_at,
+      url: "https://cdn.filestackcontent.com/security=p:" + signed.policy + ",s:" + signed.signature + "/" + track.handle
+    });
+  }
+  return json({ tracks });
+}
+async function musicUploadPolicy(env) {
+  const signed = await signFilestackPolicy(env, {
+    expiry: Math.floor(Date.now() / 1000) + 300,
+    call: ["pick", "store"],
+    maxSize: 20 * 1024 * 1024
+  });
+  return json({ apiKey: env.FILESTACK_API_KEY, ...signed });
+}
+async function registerMusic(request, env, uid) {
+  await ensureMusicTable(env.DB);
+  const body = await request.json();
+  const handle = typeof body.handle === "string" ? body.handle : "";
+  const title = typeof body.title === "string" ? body.title.trim().slice(0, 80) : "";
+  const filename = typeof body.filename === "string" ? body.filename.slice(0, 180) : "";
+  const mimetype = typeof body.mimetype === "string" ? body.mimetype.slice(0, 100) : "";
+  const size = Number(body.size);
+  if (!/^[A-Za-z0-9_-]{10,80}$/.test(handle) || !title || !filename ||
+      !Number.isInteger(size) || size < 1 || size > 20 * 1024 * 1024 ||
+      !(mimetype.startsWith("audio/") || /\\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(filename))) {
+    return fail("Invalid audio file details.");
+  }
+  try {
+    await env.DB.prepare("INSERT INTO music_tracks (handle,title,filename,mimetype,size,uploaded_by,created_at) VALUES (?,?,?,?,?,?,?)")
+      .bind(handle,title,filename,mimetype,size,uid,Date.now()).run();
+  } catch (_) {
+    return fail("This song is already in the library.",409);
+  }
+  return json({ ok: true });
+}
+async function deleteMusic(trackId, env) {
+  await ensureMusicTable(env.DB);
+  const track = await env.DB.prepare("SELECT id,handle FROM music_tracks WHERE id=?").bind(trackId).first();
+  if (!track) return fail("Song not found.",404);
+  const signed = await signFilestackPolicy(env, {
+    expiry: Math.floor(Date.now() / 1000) + 120,
+    call: ["remove"],
+    handle: track.handle
+  });
+  const params = new URLSearchParams({
+    key: env.FILESTACK_API_KEY, policy: signed.policy, signature: signed.signature
+  });
+  const response = await fetch("https://www.filestackapi.com/api/file/" + track.handle + "?" + params.toString(), { method: "DELETE" });
+  if (!response.ok) return fail("Filestack could not delete this song.",502);
+  await env.DB.prepare("DELETE FROM music_tracks WHERE id=?").bind(trackId).run();
+  return json({ ok: true });
+}
+
 async function handle(request, env) {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,OPTIONS"}});
   let uid;
   try { uid=await authenticate(request); } catch(e) { return fail(e.message||"Unauthorized.",401); }
   const url=new URL(request.url), path=url.pathname.replace(/\/+$/,"");
   try {
+    if(request.method==="GET"&&path==="/music") return await listMusic(env);
+    if(request.method==="POST"&&path==="/music/policy") return await musicUploadPolicy(env);
+    if(request.method==="POST"&&path==="/music") return await registerMusic(request,env,uid);
+    let musicMatch=path.match(/^\\/music\\/(\\d+)\\/delete$/);
+    if(request.method==="POST"&&musicMatch) return await deleteMusic(Number(musicMatch[1]),env);
     if(request.method==="POST"&&path==="/rooms") return await createRoom(request,env,uid);
     let match=path.match(/^\/rooms\/([A-HJ-NP-Z2-9]{6})$/);
     if(request.method==="GET"&&match) {
