@@ -81,7 +81,8 @@ Future<void> uploadMusicBytes(Uint8List bytes, String filename, String title, St
     throw Exception('Filestack upload failed (${response.statusCode}).');
   }
   final uploaded = jsonDecode(response.body) as Map<String, dynamic>;
-  final handle = uploaded['handle']?.toString();
+  final returnedUrl = uploaded['url']?.toString();
+  final handle = uploaded['handle']?.toString() ?? (returnedUrl == null ? null : Uri.tryParse(returnedUrl)?.pathSegments.lastOrNull);
   if (handle == null || handle.isEmpty) throw Exception('Filestack did not return a file handle.');
   await callApi('POST', '/music', {
     'handle': handle,
