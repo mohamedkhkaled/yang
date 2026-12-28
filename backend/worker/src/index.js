@@ -1,6 +1,7 @@
 const GAMES = ["Memory", "XO", "Hangman", "Mastermind", "Connect 4", "Ludo", "Battleship", "ارسم وخمّن"];
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const FIREBASE_PROJECT = "yang-5bf53";
+const FILESTACK_API_KEY = "A8DvOpiARQScPaA7ROD2sz";
 let jwksCache = null;
 let jwksExpiry = 0;
 
@@ -356,7 +357,7 @@ async function submitMove(roomCode, request, env, uid) {
 }
 
 async function signFilestackPolicy(env, policy) {
-  if (!env.FILESTACK_APP_SECRET || !env.FILESTACK_API_KEY) {
+  if (!env.FILESTACK_APP_SECRET) {
     throw new Error("Filestack is not fully configured on the server.");
   }
   const encoded = btoa(JSON.stringify(policy))
@@ -396,7 +397,7 @@ async function musicUploadPolicy(env) {
     call: ["pick", "store"],
     maxSize: 20 * 1024 * 1024
   });
-  return json({ apiKey: env.FILESTACK_API_KEY, ...signed });
+  return json({ apiKey: FILESTACK_API_KEY, ...signed });
 }
 async function registerMusic(request, env, uid) {
   await ensureMusicTable(env.DB);
@@ -429,7 +430,7 @@ async function deleteMusic(trackId, env) {
     handle: track.handle
   });
   const params = new URLSearchParams({
-    key: env.FILESTACK_API_KEY, policy: signed.policy, signature: signed.signature
+    key: FILESTACK_API_KEY, policy: signed.policy, signature: signed.signature
   });
   const response = await fetch("https://www.filestackapi.com/api/file/" + track.handle + "?" + params.toString(), { method: "DELETE" });
   if (!response.ok) return fail("Filestack could not delete this song.",502);
