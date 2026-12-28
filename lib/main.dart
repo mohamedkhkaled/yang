@@ -579,7 +579,7 @@ class _RoomScreenState extends State<RoomScreen> {
       } else if (status == 'playing') {
         final currentPosition = await music.getCurrentPosition();
         if (currentPosition != null && (currentPosition.inMilliseconds - targetPosition).abs() > 1800) {
-          await music.seek(Duration(milliseconds: targetPosition.clamp(0, 24 * 60 * 60 * 1000)));
+          await music.seek(Duration(milliseconds: targetPosition.clamp(0, 24 * 60 * 60 * 1000).toInt()));
         }
       }
     } catch (e) {
