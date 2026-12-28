@@ -71,31 +71,21 @@ Future<void> uploadMusicBytes(Uint8List bytes, String filename, String title, St
   if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
     throw Exception('The audio file must be smaller than 20 MB.');
   }
-  final policy = await callApi('POST', '/music/policy');
-  final uploadUri = Uri.https(
-    'www.filestackapi.com',
-    '/api/store/S3',
-    {
-      'key': policy['apiKey'] as String,
-      'policy': policy['policy'] as String,
-      'signature': policy['signature'] as String,
-    },
-  );
-  final response = await http.post(uploadUri, headers: {'Content-Type': mimetype}, body: bytes);
-  if (response.statusCode < 200 || response.statusCode >= 300) {
-    throw Exception('Filestack upload failed (${response.statusCode}).');
-  }
-  final uploaded = jsonDecode(response.body) as Map<String, dynamic>;
-  final returnedUrl = uploaded['url']?.toString();
-  final handle = uploaded['handle']?.toString() ?? (returnedUrl == null ? null : Uri.tryParse(returnedUrl)?.pathSegments.lastOrNull);
-  if (handle == null || handle.isEmpty) throw Exception('Filestack did not return a file handle.');
-  await callApi('POST', '/music', {
-    'handle': handle,
-    'title': title.trim().isEmpty ? filename : title.trim(),
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) throw Exception('Sign in first.');
+  final token = await user.getIdToken();
+  final uri = Uri.parse('$workerBaseUrl/music/upload').replace(queryParameters: {
     'filename': filename,
-    'mimetype': uploaded['mimetype'] ?? mimetype,
-    'size': uploaded['size'] ?? bytes.length,
+    'title': title.trim().isEmpty ? filename : title.trim(),
   });
+  final response = await http.post(uri, headers: {
+    'Authorization': 'Bearer $token',
+    'Content-Type': mimetype,
+  }, body: bytes);
+  final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    throw Exception(decoded['error'] ?? 'Music upload failed.');
+  }
 }
 
 final music = AudioPlayer();
