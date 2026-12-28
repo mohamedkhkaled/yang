@@ -118,7 +118,7 @@ jobs:
               raise SystemExit("file_picker Android Gradle file was not found")
           for path in matches:
               content = path.read_text()
-              content, count = re.subn(r'(?m)^(\\s*compileSdk(?:Version)?\\s+)(?:flutter\\.compileSdkVersion|[0-9]+)', r'\\g<1>36', content, count=1)
+              content, count = re.subn(r'(?m)^(\s*compileSdk(?:Version)?\s+)(?:flutter\.compileSdkVersion|[0-9]+)', r'\g<1>36', content, count=1)
               if count != 1:
                   raise SystemExit(f"Could not update compileSdk in {path}")
               path.write_text(content)
