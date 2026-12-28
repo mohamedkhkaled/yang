@@ -509,11 +509,14 @@ async function roomMusic(roomCode, request, env, uid) {
     }
   } else {
     if (!musicState) return fail("Music has not started yet.", 409);
-    if (action === "play") {
+    if (action === "play" || action === "resume") {
       const trackId = Number(body.trackId || musicState.trackId);
       const track = await env.DB.prepare("SELECT id FROM music_tracks WHERE id=?").bind(trackId).first();
       if (!track) return fail("Song not found.", 404);
-      musicState = { ...musicState, trackId, status: "playing", positionMs: Math.max(0, Number(body.positionMs) || 0), startedAt: now, revision: (musicState.revision || 0) + 1, updatedBy: uid };
+      const positionMs = action === "resume"
+        ? Math.max(0, Number(musicState.positionMs) || 0)
+        : Math.max(0, Number(body.positionMs) || 0);
+      musicState = { ...musicState, trackId, status: "playing", positionMs, startedAt: now, revision: (musicState.revision || 0) + 1, updatedBy: uid };
     } else if (action === "pause") {
       const positionMs = musicState.status === "playing" ? Math.max(0, (Number(musicState.positionMs) || 0) + now - (Number(musicState.startedAt) || now)) : Math.max(0, Number(musicState.positionMs) || 0);
       musicState = { ...musicState, status: "paused", positionMs, startedAt: null, revision: (musicState.revision || 0) + 1, updatedBy: uid };
