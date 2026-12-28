@@ -399,6 +399,43 @@ async function musicUploadPolicy(env) {
   });
   return json({ apiKey: FILESTACK_API_KEY, ...signed });
 }
+async function uploadMusic(request, env, uid, url) {
+  await ensureMusicTable(env.DB);
+  const filename = (url.searchParams.get("filename") || "").slice(0, 180);
+  const title = (url.searchParams.get("title") || filename).trim().slice(0, 80);
+  const mimetype = (request.headers.get("content-type") || "application/octet-stream").slice(0, 100);
+  const bytes = await request.arrayBuffer();
+  if (!filename || !title || !bytes.byteLength || bytes.byteLength > 20 * 1024 * 1024) {
+    return fail("Invalid audio file or file size.", 400);
+  }
+  const signed = await signFilestackPolicy(env, {
+    expiry: Math.floor(Date.now() / 1000) + 300,
+    call: ["pick", "store"],
+    maxSize: 20 * 1024 * 1024
+  });
+  const params = new URLSearchParams({
+    key: FILESTACK_API_KEY, policy: signed.policy, signature: signed.signature
+  });
+  const response = await fetch("https://www.filestackapi.com/api/store/S3?" + params.toString(), {
+    method: "POST",
+    headers: { "Content-Type": mimetype },
+    body: bytes
+  });
+  if (!response.ok) return fail("Filestack upload failed (" + response.status + ").", 502);
+  let uploaded;
+  try { uploaded = await response.json(); } catch (_) { return fail("Filestack returned an invalid response.", 502); }
+  const returnedUrl = typeof uploaded.url === "string" ? uploaded.url : null;
+  const handle = typeof uploaded.handle === "string" ? uploaded.handle :
+    (returnedUrl ? new URL(returnedUrl).pathname.split("/").filter(Boolean).pop() : null);
+  if (!handle || !/^[A-Za-z0-9_-]{10,80}$/.test(handle)) return fail("Filestack did not return a valid file handle.", 502);
+  try {
+    await env.DB.prepare("INSERT INTO music_tracks (handle,title,filename,mimetype,size,uploaded_by,created_at) VALUES (?,?,?,?,?,?,?)")
+      .bind(handle, title, filename, uploaded.mimetype || mimetype, Number(uploaded.size) || bytes.byteLength, uid, Date.now()).run();
+  } catch (_) {
+    return fail("This song is already in the library.", 409);
+  }
+  return json({ ok: true, handle });
+}
 async function registerMusic(request, env, uid) {
   await ensureMusicTable(env.DB);
   const body = await request.json();
@@ -445,6 +482,7 @@ async function handle(request, env) {
   const url=new URL(request.url), path=url.pathname.replace(/\/+$/,"");
   try {
     if(request.method==="GET"&&path==="/music") return await listMusic(env);
+    if(request.method==="POST"&&path==="/music/upload") return await uploadMusic(request,env,uid,url);
     if(request.method==="POST"&&path==="/music/policy") return await musicUploadPolicy(env);
     if(request.method==="POST"&&path==="/music") return await registerMusic(request,env,uid);
     let musicMatch=path.match(/^\/music\/(\d+)\/delete$/);
